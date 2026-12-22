@@ -1,0 +1,958 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath}
+\usepackage[american]{babel}
+\usepackage{csquotes}
+\usepackage[style=apa]{biblatex}
+\usepackage{parskip} % stop indenting the first sentence of a new paragraph
+
+\usepackage{graphicx} % For figures 
+\usepackage{float}
+
+\newcommand{\cmmnt}[1]{} % for mid-paragraph comments
+
+\usepackage{amssymb} % for the blackboard characters 
+
+% referencing --------------------
+\DeclareLanguageMapping{american}{american-apa}
+\addbibresource{refs.bib}   % note the extension here
+%---------------------------------
+
+% These are for the suit symbols--
+\usepackage{booktabs}
+\usepackage{colortbl} 
+\usepackage{pifont}
+\usepackage{xcolor}
+
+\newcommand{\clb}{\ding{168}}
+\newcommand{\dmd}{\textcolor{red}{\ding{169}}}
+\newcommand{\hrt}{\textcolor{red}{\ding{170}}}
+\newcommand{\spd}{\ding{171}}
+% --------------------------------
+
+\usepackage{hyperref}
+
+\newtheorem{lemma}{Lemma}
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
+
+
+\usepackage{blkarray}
+\usepackage{float}
+
+
+
+\title{STATS 710 Project}
+\author{Antariksh Nag}
+\date{October 2026}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+
+\newpage
+
+\section{Introduction and Motivation}
+
+Shuffling cards is one of the most familiar random processes in everyday life, ranging from casino tables to friendly games at home. The point of shuffling is to remove all traces of the deck's previous order so no one can predict or exploit the arrangement of cards. This leads to a natural question: how many shuffles are enough to mix a deck? Shuffling too little leaves the deck far from random, allowing attentive players to gain an edge. 
+
+This question was answered in \textcite{bayer1992trailing}, whose findings gave rise to the well-recognised heuristic that around seven shuffles are needed to adequately mix a deck of cards. Their work modelled the riffle shuffle using the Gilbert-Shannon-Reeds (GSR) model. Here, the deck is cut binomially into two piles, which are then interleaved. This framework allows us to model repeated shuffling as a random walk on the set of permutations, $S_n$, to see how quickly this process approaches the uniform distribution. 
+
+The naive calculation uses convolution, which is computationally expensive. One of the key insights of \textcite{bayer1992trailing}, also presented in \textcite{mann1995many}, is that the probability of a particular arrangement after any number of riffle shuffles only depends on the number of rising sequences. Combining this idea with the generalisation of riffle shuffles to $a$-shuffles, and the fact that an $a$-shuffle followed by a $b$-shuffle is equivalent to an $ab$-shuffle, allows us to compute a closed-form expression for the distribution after any number of shuffles. Measuring the distance from the uniform distribution reveals the cutoff phenomenon, where the distance drops sharply around $\frac 3 2 \log_2 n$ shuffles and then decays towards zero. 
+
+This project works through some of these details. Section~\ref{sec:perms-shuffles} dives deeper into the foundational model of shuffling. Section~\ref{sec:rising-seqs} introduces rising sequences and their connection to shuffling. Section~\ref{sec:a-ab-shuffles} develops $a$ and $ab$-shuffles and uses them to derive the probability of obtaining a given permutation. Section~\ref{sec:dist-from-unif} defines the total variation distance and visualises it for a range of deck sizes, and follows \textcite{guo2013card} to prove the asymptotic result in \textcite{bayer1992trailing}, justifying the cutoff. Section~\ref{sec:markov} briefly revisits shuffling from the perspective of Markov chains, following \textcite{mann1995many}, and Section~\ref{sec:conclusion} concludes the paper. 
+
+\newpage
+
+\section{Permutations and Shuffles}\label{sec:perms-shuffles}
+
+    This section defines and lays the groundwork for the analysis. It is inspired by \textcite{mann1995many}.
+
+    \subsection{Permutations}
+    
+    A permutation/arrangement ($\pi$) represents a bijection (a one-to-one and onto function) from a set of integers from 1 to $n$ to itself. 
+    These integers represent the \textbf{positions} of the cards in the deck. As such, $\pi$ informs us that the card in position $i$ after rearranging the deck was in position $\pi(i)$ before rearrangement. 
+    For instance, consider the following simple example consisting of five cards: 
+
+    \begin{center}
+        \begin{tabular}{c|ccccc}
+            $i$ & 1 & 2 & 3 & 4 & 5 \\
+            \hline
+            $\pi_1(i)$ & 2 & 3 & 4 & 5 & 1
+        \end{tabular}
+    \end{center}
+
+    %TODO: Change example from text to show better understanding of subject matter 
+
+    Intuitively, this particular arrangement $\pi_1$ says the following: 
+
+    \begin{itemize}
+        \item The card now in position 1 was in position 2 before. 
+
+        \item The card now in position 2 was in position 3 before. 
+
+        \item The card now in position 3 was in position 4 before. 
+
+        \item The card now in position 4 was in position 5 before. 
+
+        \item The card now in position 5 was in position 1 before. 
+        
+    \end{itemize}
+
+    This arrangement moves the first card to the end and shifts every other card to the left by one position. 
+    For example, applying $\pi_1$ to a deck currently ordered in [2, 3, 5, 1, 4] would result in the arrangement [3, 5, 1, 4, 2]. 
+    We naturally see that a permutation provides a mathematical description of the act of shuffling a deck of cards in some manner. 
+
+    Naturally, we also wish to mathematically describe the act of repeated shuffles. 
+    Suppose we rearrange the deck according to $\pi_1$ and then according to $\pi_2$. To find where the card now in position $i$ started, we trace it backwards one step at a time. 
+    Undoing the second rearrangement, the card now in position $i$ was in position $\pi_2(i)$ just before. 
+    Undoing the first rearrangement, the card in position $\pi_2(i)$ at that point was originally in position $\pi_1(\pi_2(i))$. 
+    Hence the combined rearrangement is the permutation $i \mapsto \pi_1(\pi_2(i)) = (\pi_1 \circ \pi_2)(i)$. 
+
+    Note that $\pi_1 \circ \pi_2$ is read as ``apply $\pi_1$ and then $\pi_2$", which is a bit different to the way in which we might usually interpret composed functions. 
+    This arises because a permutation records where each card came from, which is why we compose by tracing backwards from the final deck. 
+
+    For example, let $\pi_2$ be the rearrangement that reverses the deck. 
+    Starting from an unshuffled deck $[1, 2, 3, 4, 5]$, applying $\pi_1$ gives $[2, 3, 4, 5, 1]$ as above and reversing this yields $[1, 5, 4, 3, 2]$, which agrees with $\pi_1 \circ \pi_2$ in the table below. 
+
+    
+    % Naturally, we also wish to mathematically describe the act of repeated shuffles. 
+    % In this framework, we describe this as rearranging the deck according to some permutation $\pi_1$ followed by another permutation $\pi_2$. 
+    % As such, the card in position $i$ was in position $\pi_2(i)$ after the first, but not second, rearrangement. 
+    % However, the card in position $j$ after the first, but not second, rearrangement was in position $\pi_1(j)$ before any rearrangements. 
+    % Setting $j = \pi_2(i)$ tells us that the card in position $i$ after both rearrangements was in position $\pi_1(\pi_2(i))$ at the very beginning. 
+    % Hence, we describe repeated shuffling as function composition. That is, $\pi_1 \circ \pi_2$ is another rearrangement function that describes applying the $\pi_1$ rearrangement, followed by the $\pi_2$ rearrangement. 
+    % In the following example, we see that the rearrangement $\pi_2$ reverses a deck of cards. 
+    % Hence, applying it to the result of the $\pi_1$ operation above yields [1, 5, 4, 3, 2], which is equivalent to computing $\pi_1(\pi_2(i))$.
+    
+    \begin{center}
+        \begin{tabular}{c|ccccc}
+            $i$ & 1 & 2 & 3 & 4 & 5 \\
+            \hline
+            $\pi_2(i)$ & 5 & 4 & 3 & 2 & 1 \\
+            \hline
+            $\pi_1 \circ \pi_2 (i)$ & 1 & 5 & 4 & 3 & 2
+        \end{tabular}
+    \end{center}
+
+    %TODO: Change example from text to show better understanding of subject matter 
+
+    \subsection{Probabilities of Different Permutations}\label{sec:probs-of-different-perms}
+
+    We denote the set of all such permutations as $S_{n}$. 
+    A shuffle creates a probability distribution on $S_n$, which we specify through its probability mass function $Q$.
+    $Q(\pi) \geq 0$ is the probability that the shuffle produces $\pi$ and $\sum_{\pi \in S_n} Q(\pi) = 1$. 
+    For $A \subseteq S_n$, we write $Q(A) = \sum_{\pi \in A} Q(\pi)$, so $Q$ also denotes the corresponding probability measure.  
+
+    This definition is useful as it allows us to view repeated shuffling as a random walk on $S_n$. 
+    Let $\Pi_1, \Pi_2,\Pi_3, ...$ be independent random permutations (random elements of $S_n)$, each with distribution $Q$. 
+    We write $\Pi_i \sim Q$, meaning $\mathbb{P}(\Pi_i = \pi) = Q(\pi)$ for all $\pi \in S_n$. 
+    Starting with the trivial rearrangement that does nothing (the identity), we rearrange the deck according to $\Pi_i$ at step $i$ so that the card in position $j$ was in position $\Pi_i(j)$ before the rearrangement (as specified in section 2.1). 
+    The resulting rearrangement after two steps is the random permutation given by $\Pi_1 \circ \Pi_2$. 
+
+    We denote the distribution of $\Pi_1 \circ \Pi_2$ by $Q^{(2)}$. 
+    For a fixed $\pi \in S_n$, 
+
+
+    \begin{align*}
+        Q^{(2)}(\pi) &= \mathbb{P}(\Pi_1 \circ \Pi_2 = \pi) \\
+        &= \sum_{\{\pi_{1}, \pi_{2} \in S_n: \pi_1 \circ \pi_{2} = \pi\}} \mathbb{P}(\Pi_1 = \pi_1, \Pi_2=\pi_2) \quad \text{(The joint probability)} \\
+        &= \sum_{\{\pi_{1}, \pi_{2} \in S_n: \pi_1 \circ \pi_{2} = \pi\}} \mathbb{P}(\Pi_1=\pi_{1})\mathbb{P}(\Pi_2=\pi_{2}) \quad \text{as shuffles are independent} \\
+        &= \sum_{\pi_{1} \circ \pi_{2} = \pi} Q(\pi_{1}) Q(\pi_{2}) \\
+        &= \sum_{\pi_1}Q(\pi_1)Q(\pi_1^{-1} \circ \pi) \\
+        &= (Q*Q)(\pi) \quad \text{(The convolution of } Q \text{ with itself)}
+    \end{align*}
+
+    where $\pi_1^{-1}$ denotes the rearrangement that undoes $\pi_1$ (the inverse). 
+    % This method is called a convolution, denoted $Q * Q$. 
+
+    More generally, we can also allow the shuffles to have different distributions (i.e., $\Pi_i \sim Q_i$, $\Pi_i$ independent $\forall i$). 
+    In that case, 
+
+    \begin{align*}
+        Q^{(2)}(\pi) &= (Q_1 * Q_2)(\pi) \\
+        &= \sum_{\pi_1}Q_1(\pi_1)Q_2(\pi_1^{-1} \circ \pi)
+    \end{align*}
+
+    Repeating this argument, the distribution after $m$ steps is $Q^{(m)} = Q_1 * Q_2 *\cdots * Q_m$, establishing that repeated shuffles correspond to convolutions. 
+    These convolutions, while intuitive, are often quite difficult to compute. 
+    Fortunately, for the riffle shuffle model introduced below, Theorems~\ref{thm:bd-thm-3} and ~\ref{thm:bd-lem-1} (combined in Corollary~\ref{coro:bd-thm-1}) show us a much simpler method of calculating $Q^{(m)}$ that avoids convolutions.
+
+    \subsection{The Gilbert-Shannon-Reeds Riffle Shuffle}\label{sec:gsr-shuffle}
+
+    In the Gilbert-Shannon-Reeds (GSR) model of riffle shuffling, a deck of $n$ cards is cut into two piles, the left and the right, according to a binomial distribution. 
+    Hence, the probability of having $k$ cards in the left pile is $\binom{n}{k}/2^{n}$ for $0 \leq k \leq n$. 
+    The other pile will naturally have $n-k$ cards. 
+    The two piles are then interleaved together such that the probability of the next card being from the left or right pile is proportional to the number of cards in that pile. 
+    For instance, if there are $A$ and $B$ cards left in the left and right piles respectively, then the probability that the next card will come from the left pile is $\frac{A}{A+B}$. 
+    Similarly, the probability that the next card will be from the right pile is $\frac{B}{A+B}$. 
+    We can also describe these shuffles in reverse, where each card has an equal and independent probability of being drawn from the interleaved pile to either the left or right pile. 
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.8\textwidth]{img-figures/fig-1_riffle-shuffle-example.png}
+        \caption{A minimal example of a GSR shuffle (Reproduced from \textcite{bayer1992trailing})}
+        \label{fig:gsr-shuffle-example}
+    \end{figure}
+
+    Figure~\ref{fig:gsr-shuffle-example} demonstrates a minimal example of a GSR riffle shuffle. 
+    Here, we begin with an ordered deck in step (a), which is then split into left and right piles of six and seven cards, respectively, in step (b). 
+    The piles are then interleaved/riffled together in step (c). Finally, step (d) shows us the result. 
+    It is interesting to note that the two rising sequences, [A, 2, 3, 4, 5, 6] and [7, 8, 9, 10, J, Q, K], help us identify the two piles in the shuffled deck. 
+    The idea of rising sequences is discussed further in Section~\ref{sec:rising-seqs}. 
+
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.8\textwidth]{img-figures/fig-2_inv-riffle-example.png}
+        \caption{A minimal example of an inverse GSR shuffle (Reproduced from \textcite{bayer1992trailing})}
+        \label{fig:inv-gsr-shuffle-example}
+    \end{figure}
+    
+    Figure~\ref{fig:inv-gsr-shuffle-example} depicts an inverse GSR riffle shuffle. 
+    Here, we again start with a sorted deck in step (a). 
+    We then allocate each card, uniformly at random, to either the left or right pile in step (b) before placing them in sequence (step (c)) and joining the sequences together (step (d)). 
+    This shuffle undoes the shuffle described in Figure~\ref{fig:gsr-shuffle-example}.
+
+    
+
+\section{Rising Sequences}\label{sec:rising-seqs}
+
+    %TODO: Place a box around this definition
+    
+    \textcite{bayer1992trailing} say that a permutation $\pi$ has a descent at $i$ if $\pi(i) > \pi(i+1)$.
+    We see that the shuffled deck in Figure~\ref{fig:inv-gsr-shuffle-example} has a single descent between the Jack (11) and 2 of hearts, which forms a boundary and allows us to identify the left and right piles. 
+
+    A rising sequence is defined as a set of cards with consecutive labels that appear in increasing order of labels as the deck is read from left to right. 
+    The set also needs to be maximal with respect to this property. 
+    For example, the shuffled deck in Figure~\ref{fig:gsr-shuffle-example} contains two rising sequences: [A, 2, 3, 4, 5, 6] and [7, 8, 9, 10, J, Q, K]. 
+    Similarly, the shuffled deck in Figure~\ref{fig:inv-gsr-shuffle-example} has five rising sequences: [A, 2], [3, 4, 5], [6, 7], [8, 9, 10], and [J, Q, K]. 
+
+    
+    
+
+    We can use the following algorithm to find rising sequences in a shuffled deck: 
+
+    \begin{enumerate}
+        \item Label an unshuffled ordered deck of $n$ cards from $1, ..., n$. 
+        Shuffle them and lay out the shuffled deck from left to right. 
+        
+        \item Let $x$ be the smallest label not yet assigned to a rising sequence. 
+        Our new sequence starts with the card corresponding to this label. 
+
+        \item Let $y$ be the card most recently added to the current sequence (initially $y = x$). 
+      If the card labelled $y+1$ exists and lies to
+      the right of $y$ in the layout, append it and repeat this step with $y+1$ in place of $y$. 
+      Otherwise, the current sequence is complete. 
+
+        \item Repeat until every card is assigned.   
+    \end{enumerate}
+
+    \textbf{Example:}
+
+    \begin{table}[ht]
+        \centering
+        \begin{tabular}{c|cccccccccc}
+             Label (= Position) & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10    \\
+             \hline
+             Card & A\hrt & 2\hrt & 3\hrt & 4\hrt & 5\hrt & A\spd & 2\spd & 3\spd & 4\spd & 5\spd
+        \end{tabular}
+        \caption{Set up}
+        \label{tab:placeholder}
+    \end{table}
+
+
+    \begin{table}[ht]
+        \centering
+        \begin{tabular}{c|cccccccccc}
+             Position ($i$) & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10  \\
+             \hline
+             Card & A\hrt & 5\hrt & A\spd & 2\hrt & 3\hrt & 2\spd  & 3\spd & 4\spd & 4\hrt & 5\spd  \\
+             \hline
+             Label ($\pi(i)$) & 1 & 5 & 6 & 2 & 3 & 7 & 8 & 9 & 4 & 10
+        \end{tabular}
+        \label{tab:placeholder}
+    \end{table}
+
+    This slightly more involved example deals with cards from multiple suits, allowing us to see the importance of the cards' labels and positions, rather than their face values, when identifying rising sequences. 
+    Here, we start by assigning labels 1 through 10 to our cards 
+    before performing a riffle shuffle with a cut after \hrt 4. 
+
+    In the first pass, we start with the smallest unassigned label (1), which corresponds to A\hrt in position 1. 
+    We then find labels 2 (2\hrt in position 4), 3 (3\hrt in position 5), and 4 (4\hrt in position 9). 
+    [A\hrt, 2\hrt, 3\hrt, 4\hrt] forms a completed rising sequence as label 5 is not strictly to the right of label 4. 
+
+    In the second pass, we again start with the lowest unassigned label (5), which corresponds to 5\hrt in position 2. 
+    We then traverse across to labels 6 through 10, which all occur to the right of the preceding label, forming the second rising sequence: [5\hrt, A\spd, 2\spd, 3\spd, 4\spd, 5\spd].
+
+    We can also calculate the inverse permutation (Table~\ref{tab:inv-perm}), which has one descent between positions 4 and 5. 
+    \textcite{bayer1992trailing}
+     state that a permutation $\pi$ has $r$ rising sequences if and only if the inverse permutation $\pi^{-1}$ has $r-1$ descents. 
+     In this case, $\pi^{-1}$ has one descent, which corresponds to the two rising sequences. 
+
+     Rising sequences are fundamental in simplifying our problem of calculating $Q^{(m)}$ due to their relation to $a$-shuffles. 
+     This is discussed further in Section~\ref{sec:a-shuffles-rising-seqs}. 
+
+    \begin{table}[]
+        \centering
+        \begin{tabular}{c|cccccccccc}
+             Position ($i$) & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10  \\
+             \hline
+             $\pi^{-1}(i)$ & 1 & 4 & 5 & 9 & 2 & 3 & 6 & 7 & 8 & 10
+        \end{tabular}
+        \caption{Inverse Permutation}
+        \label{tab:inv-perm}
+    \end{table}
+
+
+\newpage
+
+\section{$a$ and $ab$-Shuffles}\label{sec:a-ab-shuffles}
+
+\subsection{$a$-Shuffles}\label{sec:a-shuffles}
+    A clever way to think about multiple riffle shuffles is through the concept of an $a$-shuffle, a generalisation of the riffle shuffle. 
+    As described in Section~\ref{sec:probs-of-different-perms}, an $a$-shuffle creates a probability distribution on $S_n$. 
+    We construct an $a$-shuffle as follows: Letting $a$ be a positive integer (i.e., $a \in \mathbb{Z}_{+}$), we cut a deck of $n$ cards into $a$ piles of nonnegative sizes $p_1, p_2, \dots, p_a$. 
+    Here, the probability of any packet structure should come from the Multinomial$(n, \frac 1 a, \dots, \frac 1 a)$ distribution. 
+    That is, if we let $P_k$ be the random variable that measures the size of pile $k$, then
+
+    $$
+    \mathbb{P}(P_1 =p_1, P_2=p_2, \dots, P_a=p_a) = \frac{\binom{n}{p_1, p_2, \dots, p_a}}{a^n}
+    $$
+
+    In this framework, $p_1 + \dots + p_a =n$, but we allow for empty piles, which are denoted by $p_k = 0$. 
+    Now, we interleave the cards from each pile in any way, ensuring that the cards within each pile maintain their relative ordering. 
+    Given a fixed structure for the piles, we consider all interleavings to be equally likely. 
+    Counting the number of interleavings involves calculating the number of different ways we can choose $p_1$ places of items of one type, $p_2$ places of items of another type, etc. 
+    We can use the multinomial coefficient to do this, which allows us to make the following calculation for the probability of a particular rearrangement (i.e., a cut and an interleaving)\footnote{I believe this equation may be a typo in \textcite{mann1995many}, which I have attempted to fix in this version.}:
+
+    $$
+    \frac{\binom{n}{p_1, p_2, \dots, p_a}}{a^n} \cdot
+    \frac{1}{\binom{n}{p_1, p_2, \dots, p_a}}
+     = \frac 1 {a^n}
+    $$
+
+    which establishes that every combination of cutting the deck into $a$ piles and then interleaving them is equally likely. 
+
+    \textcite{bayer1992trailing} offer four alternative, but equivalent in principle, descriptions for the $a$-shuffle\footnote{These are the geometric, maximum entropy, inverse, and sequential descriptions. Further details on all four can be found in Section 3 of \textcite{bayer1992trailing}. 
+    We explore and use the sequential description here and the geometric description in the proof of Theorem~\ref{thm:bd-lem-1}.}. 
+    Of these, the sequential description is quite intuitive and helpful. 
+    The sequential description begins similarly by cutting the deck into $a$ piles using the aforementioned multinomial distribution. 
+    After doing so, we drop cards from the bottom of the piles one at a time where the probability of the next card falling from a certain pile is proportional to the number of cards left in that pile. 
+    That is, if $B_1, \dots, B_a$ cards remain in piles $1, \dots, a$, the next card is taken from pile $k$ with probability $\frac {B_k} {B_1+B_2+\dots+B_a}$, which generalises the GSR dropping rule in Section~\ref{sec:gsr-shuffle}. 
+    %They also note that this method is used by casinos to mix multiple decks. 
+    Given piles of sizes $p_1, \dots, p_a$, we riffle the pile of size $p_1$ and that of size $p_2$ together, and then riffle the resulting pile with the pile of size $p_3$, so on and so forth until we have exhausted all the piles. 
+
+    \textcite{mann1995many} presents another useful description that uses $n$-digit base-$a$ numbers. 
+    Here, we let $A$ be any $n$-digit base-$a$ number. Then, the number of zeroes in $A$ represents the size of the first pile in the $a$-shuffle, $p_1$, the number of ones in $A$ is the size of the second pile, $p_2$, up to the number of $(a-1)$'s in $A$, which is the size of the $a$-th pile. 
+    We then take the first packet of size $p_1$ and place its cards on top of all the zero digits of $A$ while maintaining their relative order. 
+    We repeat this process for the next pile, of size $p_2$, and place them on top of all the ones in $A$ and continue the process until we have exhausted all the piles. 
+    The last pile, of size $p_a$ will be placed on all the $(a-1)$'s in $A$. This particular rearrangement will define the particular cut and interleaving associated with $A$. 
+
+    For example, given a deck in natural order, let $A = 24044423$ be the code for a particular 5-shuffle of a deck of eight cards. As such $p_1 = 1$, as $A$ contains one 0, $p_2=0$, as $A$ does not have any 1's. 
+    Similarly, $p_3=2$, $p_4 = 1$, and $p_5 = 4$. So, we cut the deck into $1 | | 23 | 4 | 5678$. 
+    Hence, we place 1 where there is a 0, 2 and 3 where there are 2's, 4 where there is a 3, and 5,6,7, and 8 where there are 4's. 
+    Therefore, we say that, when $A$ is applied to the natural ordering, we get the shuffled deck of [2, 5, 1, 6, 7, 8, 3, 4]. 
+
+
+
+\subsection{$a$-Shuffles and Rising Sequences}\label{sec:a-shuffles-rising-seqs}
+
+    We now show that, under an $a$-shuffle, the probability of obtaining a permutation $\pi$ depends only on the number of rising sequences in $\pi$ (Theorem~\ref{thm:bd-thm-3}). 
+    For example, permutations such as [1, 2, 5, 3, 4], [2, 3, 4, 5, 1], and [5, 1, 2, 3, 4] are all equally likely under any $a$-shuffle as they all have two rising sequences.
+
+    % Considering rising sequences and $a$-shuffles allows us to establish that, when we perform an $a$-shuffle, the probability of getting a particular permutation $\pi$ only depends on the number of rising sequences in $\pi$. 
+    % Based on this result, we can say that the probabilities of getting permutations such as [1, 2, 5, 3, 4], [2, 3, 4, 5, 1], and [5, 1, 2, 3, 4] are all equal under any $a$-shuffle as they all have two rising sequences. This leads to the following theorem:
+
+    \begin{theorem}[{\cite[Theorem~3]{bayer1992trailing}}]\label{thm:bd-thm-3}
+        The probability that an $a$-shuffle of an $n$-card deck will result in the permutation $\pi$ is 
+
+        $$
+        \frac{\binom{n+a-r}{n}}{a^n},
+        $$
+
+        where $r$ is the number of rising sequences in $\pi$.
+        
+    \end{theorem}
+
+
+    
+    \textbf{Proof:} \textcite{mann1995many} shows that an $a$-shuffle is equivalent to choosing one of the possible $a^n$ $n$-digit base-$a$ codes (Section~\ref{sec:a-shuffles} here). 
+    A code specifies the size of each pile and how the piles are interleaved. 
+    There are $a^n$ ways to cut and interleave an $a$-shuffle. So, the probability of a permutation $\pi$ is given by 
+    
+    $$
+    \frac{\text{The number of codes that produce $\pi$}}{a^n}
+    $$
+
+    Once the cut points are fixed, $\pi$ can be produced in at most one way. 
+    If we know which cards are in which pile, then the final order tells us from which pile each card was dropped. 
+    Thus, the interleaving is forced. Hence, counting codes that result in $\pi$ reduces to counting placements of cuts that could result in $\pi$. 
+
+    Moreover, interleaving never changes the relative order of cards within a pile. 
+    That is, if card $i$ and card $i+1$ belong to the same pile, $i$ must come before $i+1$ in the interleaved pile. 
+    Therefore, if $i+1$ appears before $i$ in the interleaved pile, we can immediately say that they cannot belong to the same pile, so there must have been a cut between them. 
+    In a naturally ordered deck, this happens exactly at the boundary between rising sequences. 
+    As such, with $r$ rising sequences, we must have $r-1$ forced cuts. 
+
+    Conversely, if all $r-1$ forced cuts are present, each pile consists of consecutive labels lying within a single rising sequence, so its cards already appear in increasing order in $\pi$.
+    Hence $\pi$ is a valid interleaving of these piles, and by the argument above it arises from exactly one code.
+
+    An $a$-shuffle has $a-1$ cuts, which leaves $a-1-(r-1)=a-r$ free cuts that can go anywhere, including right next to another cut, which creates an empty pile. 
+    Thus, we must choose to place $a-r$ cuts among $n$ cards. Here, it helps to think in `slots'. 
+    Each slot either holds a cut or a card, which means we have $n + (a-r)$ slots in total. 
+    In this framework, our task becomes to choose $n$ of these slots to hold cards, and the rest will hold cuts. 
+    There are $\binom{n+a-r}{n}$ ways to do this, so the probability of obtaining $\pi$ under an $a$-shuffle is $\binom{n+a-r}{n}/{a^n}$. $\square$
+
+    Intuitively, the positions of the $r-1$ forced cuts depend on $\pi$, but the $a-r$ free cuts can go anywhere.
+    So the number of compatible cut configurations depends only on $n, a$, and $r$, not on where the rising sequences start and end. 
+
+\subsection{$ab$-Shuffles}
+
+$ab$-Shuffles are the tools by which we describe multiple shuffles in an easier way than the convolution method outlined in Section~\ref{sec:probs-of-different-perms}. They help us formalise what happens when we riffle shuffle multiple times, or, more generally, do an $a$-shuffle and then a $b$-shuffle. The resulting theorem is as follows: 
+
+\begin{theorem}[{\cite[Lemma~1]{bayer1992trailing}}]\label{thm:bd-lem-1}
+    An $a$-shuffle followed by a $b$-shuffle is equivalent to performing a single $ab$-shuffle.
+\end{theorem}
+
+
+
+\textbf{Proof:} The proof relies on \textcite{bayer1992trailing}'s geometric description of an $a$-shuffle, which we summarise as follows: 
+
+Fix a positive integer $a \in \mathbb{Z}_{+} = \{1, 2, 3,...\}$. We represent a deck of $n$ cards using $n$ points chosen independently and uniformly from $[0, 1]$. The points are distinct with probability 1, allowing us to rank them as $x_1 < x_2 < \cdots <x_n$ and identify the card in position $i$ as $x_i$.
+
+We then apply the map $x \mapsto ax \pmod{1} = ax - \lfloor ax \rfloor$, which only retains the fractional part of $ax$. Geometrically, this stretches $[0, 1]$ to length $a$, cuts it into $a$ pieces each of length 1, and then `stacks' the pieces back onto the interval $[0,1]$. The outputs of the function, $ax_1 \pmod 1, \cdots, ax_n \pmod 1$, are also distinct and reading them from left to right yields our new permutation.
+
+For example, say we have $n=4$ cards corresponding to the uniformly chosen points 0.32, 0.78, 0.88, and 0.90 in $(0, 1)$. 
+We pick $a = 2$ to perform a standard riffle. 
+Here, the left pile corresponds to cards in the range $(0, \frac 1 2)$ (first card) and the right pile corresponds to the cards in the range $[\frac 1 2, 1)$ (second, third, and fourth cards). 
+We then apply the map $x \mapsto 2x \pmod 1$, which yields the following images: 
+
+\begin{itemize}
+    \item Card 1 $\rightarrow 0.64$
+    \item Card 2 $\rightarrow 0.56$
+    \item Card 3 $\rightarrow 0.76$
+    \item Card 4 $\rightarrow 0.80$
+\end{itemize}
+
+Putting the images in ascending order gives us the new permutation $\pi = [2, 1, 3, 4]$.
+
+This procedure has the same effect as performing an $a$-shuffle, as the sizes of the piles are multinomial and, given the sizes, all the interleavings are equally likely. The $a$ sub-intervals $[0, \tfrac1a], [\tfrac1a, \tfrac2a], \dots, [\tfrac{a-1}{a}, 1]$ represent the $a$ piles that are interleaved together. In particular, $a=2$ corresponds to the standard GSR riffle shuffle, as seen in the above example. 
+
+By this logic, an $a$-shuffle, followed by a $b$-shuffle is equivalent to computing $b(ax \pmod 1)\pmod 1 = abx \pmod 1$. 
+This identity, alongside the geometric description, shows that an $a$-shuffle followed by a $b$-shuffle is equivalent to performing a single $ab$-shuffle. 
+% The right-hand side is a well-known identity and uses the geometric description to show that a $a$-shuffle, followed by an $b$-shuffle, is equivalent to a single $ab$-shuffle \parencite{bayer1992trailing}. $\square$
+
+
+\section{Distance from Uniformity}\label{sec:dist-from-unif}
+
+
+
+\subsection{Computing and Visualising Total Variation Distance}
+
+One of our primary goals is to investigate how many times we would have to shuffle a deck to achieve perfect randomness. 
+However, we must first define what it means to be perfectly random.
+We call a deck random if every permutation is equally likely.
+% A good definition of random here is that we must shuffle enough times such that the probability of any resulting permutation of cards must be equal. 
+This means that we must end with a discrete uniform distribution, $U$, on the set of all permutations $S_n$, where each permutation occurs with probability $U(\pi) = \frac{1}{|S_n|}=\frac{1}{n!}$. 
+
+Both \textcite{bayer1992trailing} and \textcite{mann1995many} establish that no finite number of shuffles can produce perfect uniformity. 
+As such, they instead investigate how many shuffles are required to get sufficiently close, which requires us to define a measure of distance. 
+Here, we use the notion of variation distance, which is half of the $\mathcal{L}^1$ distance we discussed in STATS 710. 
+Therefore, given two probability distributions $Q_1$ and $Q_2$ on $S_n$, \textcite{bayer1992trailing} and \textcite{guo2013card} define the total variation distance as
+
+$$
+||Q_1 - Q_2|| = \max_{A \subseteq S_n}|Q_1(A) - Q_2(A)|= \frac 1 2 \sum_{\pi \in S_n} |Q_1(\pi) - Q_2(\pi)|
+$$
+
+% $$|Q_1 - Q_2| = \max_{A \subseteq S_n}|Q_1(A) - Q_2(A)| = \frac{1}{2}\sum_{\pi \in S_n}|Q_1(\pi) - Q_2(\pi)|$$
+
+where $\frac 1 2$ is the normalising constant to ensure that the value is always between zero and one. 
+% Then, the total variation distance, $||Q_1 - Q_2||$, is
+
+% $$
+% ||Q_1 - Q_2|| = \max_{A \subseteq S_n}||Q_1(A) - Q_2(A)||
+% $$
+
+Letting $R^{(k)}$ be the distribution on $S_n$ created by $k$ riffle shuffles, we investigate how large $k$ must be to ensure that the variation distance between this distribution and the uniform distribution, $||R^{(k)} - U||$, is small. 
+Fortunately, this expression is a function of $k$, allowing us to plot the distance over different values of $k$. 
+
+\begin{corollary}\label{coro:bd-thm-1}
+$R^{(k)}(\pi) = \frac{\binom{2^k+n-r}{n}}{2^{nk}}$ where $r$ is the number of rising sequences in $\pi$. 
+\end{corollary}
+
+\textbf{Proof}: Theorem~\ref{thm:bd-lem-1} allows us to establish that $k$ riffle shuffles is equivalent to one $2^k$-shuffle. 
+Then, we substitute $a = 2^k$ into Theorem~\ref{thm:bd-thm-3}, which gives us Corollary~\ref{coro:bd-thm-1}. $\square$
+
+
+Corollary~\ref{coro:bd-thm-1}, and Theorems~\ref{thm:bd-thm-3} and ~\ref{thm:bd-lem-1} tell us that all permutations with $r$ rising sequences occur with equal probability. 
+That is, $R^{(k)}(\pi)$ depends on $\pi$ only through $r$, so with a slight abuse of notation, we can write $R^{(k)}(\pi) = R^{(k)}(r) = \frac{\binom{2^k+n-r}{n}}{2^{nk}}$, where $r$ is the number of rising sequences in $\pi$. Moreover, $R^{(k)}(r)$ denotes the probability of any particular permutation with $r$ rising sequences. Letting $A_{n,r}$ be the number of permutations with $r$ rising sequences allows us to collapse the sum over all $n!$ permutations to a sum over just $n$ values of $r$. 
+Therefore, 
+
+$$
+||R^{(k)} - U|| = \frac{1}{2}\sum_{r=1}^{n} A_{n,r} \cdot \left|R^{(k)}(r) - \frac{1}{n!}\right|
+$$
+
+\textcite{mann1995many} notes that $A_{n,r}$ are Eulerian numbers and we can therefore use the following recursive formulation to compute them: 
+
+$$
+A_{n, r} = r^n - \sum_{j=1}^{r-1}\binom{n+r-j}{n}A_{n,j} 
+$$
+
+with $A_{n,1} = 1$. 
+
+This allows us to visualise the total variation distance as a function of the number of shuffles, as shown in Figure~\ref{fig:tvd_sim}. We observe that larger decks take more shuffles to mix. Moreover, Figure~\ref{fig:tvd_52} shows that, for a standard 52-card deck, the total variation distance only visibly changes after four shuffles and decreases exponentially thereafter. We can see why seven shuffles is a popular heuristic \footnote{Although, technically, the cutoff rule demands $\frac 3 2\log_2(52) = 8.55$ shuffles to mix a standard 52-card deck. $k=7$ corresponds to the point where the total variation distance drops below $\frac 1 2$.}, as the rate of decrease in the total variation distance slows after around seven shuffles, though it never completely reaches zero. With this in mind, \textcite{bayer1992trailing} define a formal cutoff, stating that $k = \frac 3 2 \log_{2}n$ shuffles are required to adequately mix $n$ cards, which they find by analytically deriving an asymptotic expression for the total variation distance as $n \rightarrow \infty$. This is discussed a little further in Section~\ref{sec:the-asymptotics}.
+
+
+
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=1\textwidth]{img-figures/tvd_plot.png}
+        \caption{Total Variation Distance for various deck sizes and riffle shuffles}
+        \label{fig:tvd_sim}
+    \end{figure}
+
+ \newpage
+ 
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=1\textwidth]{img-figures/tvd_52.png}
+        \caption{Total Variation Distance for a standard deck of 52 cards}
+        \label{fig:tvd_52}
+    \end{figure}
+
+
+\subsection{The Asymptotics}\label{sec:the-asymptotics}
+
+This section analyses the behaviour of the total variation distance when $n$ is large after $k$ shuffles, where $k = \frac 3 2 \log_2 n + \theta$.
+
+\begin{theorem}[{\cite[Theorem~2]{bayer1992trailing}}]\label{thm:bd-thm-2}
+    Let $R^{(k)}$ be the resulting probability distribution after $k$ riffle shuffles,
+    and let $k = \frac{3}{2}\log_2 n + \theta$. Then
+    \[
+    \bigl\| R^{(k)} - U \bigr\| = 1 - 2\Phi\!\left( \frac{-2^{-\theta}}{4\sqrt{3}} \right) + O\!\left(n^{-1/4}\right),
+    \]
+    where $\Phi(x) = \frac{1}{\sqrt{2\pi}} \int_{-\infty}^{x} e^{-t^2/2} \, dt$.
+\end{theorem}
+
+\textbf{Proof:} The proof follows \textcite{guo2013card}. Much of this version expands on the highly summarised versions in \textcite{bayer1992trailing} and \textcite{guo2013card}. 
+
+Let $k = \log_2(n^{\frac{3}{2}}c)$ where $c$ is a positive constant. 
+Since $R^{(k)}(\pi)$ depends on $\pi$ only through the number of rising sequences $r \in \{1, \dots, n\}$, it is convenient to measure $r$ relative to $\frac n 2$, roughly the centre of this range. We write $r = \frac n 2 + h$, so that $h = r - \frac n 2$ records how far $r$ lies above or below $\frac n 2$. 
+As $r$ runs from 1 to $n$, $h$ runs from $1 - \frac n 2$ to $\frac n 2$. 
+% Let $\pi$ be a permutation with $r = \frac n 2 + h$ rising sequences, where $-\frac n 2 +1 \leq h \leq \frac n 2$. 
+Firstly, we rewrite $R^{(k)}(\pi)$ to make it more useful: 
+
+By Corollary~\ref{coro:bd-thm-1}, $R^{(k)}(\pi) = \frac{\binom{2^k+n-r}{n}}{2^{nk}}$.
+
+We can expand the numerator to write 
+
+\begin{align*}
+    R^{(k)}(\pi) &= \binom{2^k + n - r}{n}/2^{nk} \\
+                 &= \frac{(2^k + n - r)!}{2^{nk}n!(2^k - r)!} \\
+                 &= \frac{1}{n!} \left( \frac{(2^k + n -r)(2^k+n-r-1) \cdots (2^k + 1 -r)}{2^{nk}} \right)\\
+                 &= \frac{1}{n!} \left( \frac{2^k + n - r}{2^k} \times \frac{2^k + n - r - 1}{2^k} \times \cdots \times \frac{2^k+1-r}{2^k}\right) \\
+                 &= \frac{1}{n!} \left( \frac{2^k + n - r}{2^k} \times \cdots \times \frac{2^k + 1 - r}{2^k} \right) \\
+                 &= \frac{1}{n!} \left( \left( 1 + \frac{n-r}{2^k} \right) \times \cdots \times \left( 1 + \frac{1-r}{2^k} \right) \right) \\
+                 &= \frac{1}{n!} \left( \left( 1 + \frac{n-r}{cn^{\frac 3 2}} \right) \times \cdots \times \left( 1 + \frac{1-r}{cn^{\frac 3 2}} \right) \right) \quad \text{substituting } k = \log_2(n^{\frac{3}{2}}c) \\
+                 &= \frac{1}{n!} \prod_{i=0}^{n-1}\left( 1 + \frac{\frac n 2 - h - i}{cn^{\frac 3 2}}\right) \quad \text{substituting } r = \frac n 2 + h \text{ and rewriting in product notation} \\
+                 & = \frac{1}{n!} \exp \left( \sum_{i =0}^{n -1} \log \left( 1 + \frac{\frac n 2 - h - i}{cn^{\frac 3 2}} \right) \right) \quad \text{using the fact that } ab = \exp(\log a + \log b)
+\end{align*}
+
+Both \textcite{bayer1992trailing} and \textcite{guo2013card} then use the following bounds: 
+
+\begin{align*}
+    &x - \frac{x^2}{2} + \frac{x^3}{3} - x^4 \leq \log(1+x) \leq x-\frac{x^2}{2}+\frac{x^3}{3} \\
+    &\Rightarrow \sum_{i=0}^{n-1} x_i - \frac{1}{2} \sum_{i=0}^{n-1} x^2_i + \frac{1}{3} \sum_{i=0}^{n-1} x^3_i - \sum_{i=0}^{n-1} x^4_i \leq \sum_{i=0}^{n-1} \log(1+x_i) \leq \sum_{i=0}^{n-1} x_i-\frac{1}{2} \sum_{i=0}^{n-1}  x^2_i+ \frac{1}{3} \sum_{i=0}^{n-1}  x^3_i
+\end{align*}
+
+for $-\frac{1}{2} < x < 1$. In this case, $x_i = \frac{n/2 - h - i}{c n^{3/2}}$.
+
+We then compute each of the terms, using standard summation rules, as follows: 
+
+\begin{align*}
+    \sum_{i=0}^{n-1} x_i &= \frac{1}{cn^{\frac{3}{2}}} \sum_{i=0}^{n-1} \left( \frac n 2 -h -i \right) \\
+    &= \frac{1}{cn^{\frac{3}{2}}}  \left( n \left(\frac 1 2 -h \right) \right) \\
+    &= \frac{\frac{1}{2} - h}{c\sqrt{n}}
+\end{align*}
+
+
+\begin{align*}
+    \frac 1 2 \sum_{i=0}^{n-1} x_i^2 &= \frac{1}{2c^2n^3} \sum_{i=0}^{n-1} \left( \frac{n}{2} - h - i \right)^2 \\
+    &= \frac{1}{2c^2n^3} \left( \frac{n^3}{12} + \frac{n}{6} - nh + nh^2 \right) \\
+    &= \frac{1}{24c^2} + \frac{1}{12c^2n^2} - \frac{h}{2c^2n^2} + \frac{1}{2}\left( \frac{h}{cn} \right)^2
+\end{align*}
+
+$\frac{1}{12c^2n^2}$ and $\frac{h}{2c^2n^2}$ are $O_c\left(\frac{1}{n} \right)$. This is because, $O_c(\frac{|h|}{n^2}) = O_c(\frac{1}{n})$, since $|h| \leq \frac{n}{2}$. Therefore, we can write: 
+
+\begin{align*}
+    \frac{1}{2c^2n^3} \sum_{i=0}^{n-1} \left( \frac{n}{2} - h - i \right)^2 = \frac{1}{24c^2} + \frac{1}{2}\left( \frac{h}{cn} \right)^2 + O_c \left( \frac{1}{n} \right)
+\end{align*}
+
+Similarly,\footnote{My derivation for the third term is slightly different to both \textcite{bayer1992trailing} and \textcite{guo2013card}, who report $O_c \left( \frac{h}{n^{\frac{3}{2}}}\right)$. Fortunately, this does not materially impact the results.}
+
+\begin{align*}
+    \frac{1}{3} \sum_{i=0}^{n-1}  x^3_i &= \frac{1}{3c^3n^{\frac{9}{2}}} \sum_{i = 0}^{n-1} \left( \frac{n}{2} - h - i \right)^3 \\
+    &=\frac{1}{3c^3n^{\frac 9 2}} \left( \frac{n^3}{8} - \frac{hn^3}{4} - \frac{hn}{2} + \frac{3h^2n}{2} - h^3n \right) \\
+    &= O_c \left( \frac{1+|h|}{n^{\frac{3}{2}}} \right)
+\end{align*}
+
+and
+
+\begin{align*}
+    \sum_{i=0}^{n-1} x^4_i &= \frac{1}{c^4n^6} \sum_{i =0}^{n-1} \left( \frac{n}{2} - h - i \right)^4 \\
+    &= O_c \left( \frac{1}{n} \right)
+\end{align*}
+
+
+Since the fourth sum evaluates to $O_c \left( \frac{1}{n} \right)$, the two sides of the identity differ by this amount, which allows us to establish that: 
+
+$$
+\sum_{i=0}^{n-1} \log (1+x_i)= \sum_{i=0}^{n-1} x_i - \frac{1}{2} \sum_{i=0}^{n-1} x^2_i + \frac{1}{3} \sum_{i=0}^{n-1} x^3_i + O_c \left( \frac{1}{n} \right)
+$$
+
+Substituting these terms back, we get
+
+\begin{align*}
+    R^{(k)}(\pi) &= \frac{1}{n!} \exp \left( \frac{\frac{1}{2} - h}{c \sqrt{n}} - \frac{1}{24c^2} - \frac{1}{2} \left( \frac{h}{cn}\right)^2 - O_c \left( \frac 1 n \right) + O_c \left( \frac{1+|h|}{n^{\frac{3}{2}}}\right) + O_c \left( \frac{1}{n} \right) \right) \\
+    &= \frac{1}{n!} \exp \left( \frac{\frac{1}{2} - h}{c \sqrt{n}} - \frac{1}{24c^2} - \frac{1}{2} \left( \frac{h}{cn}\right)^2 + O_c \left( \frac{1+|h|}{n^{\frac{3}{2}}}\right) + O_c \left( \frac{1}{n} \right) \right) \\
+\end{align*}
+
+$O_c \left( \frac{1+|h|}{n^{\frac{3}{2}}}\right) = O_c \left( \frac{1}{n^{\frac{3}{2}}}\right) + O_c \left( \frac{|h|}{n^{\frac{3}{2}}} \right)$. Since $\frac{1}{n^{\frac{3}{2}}} \leq \frac{1}{n}$, this term gets absorbed into $O_c \left( \frac{1}{n}\right)$.
+
+\begin{align*}
+    R^{(k)}(\pi) &= \frac{1}{n!} \exp \left( \frac{\frac{1}{2} - h}{c \sqrt{n}} + O_c \left( \frac{|h|}{n^{\frac{3}{2}}} \right) - \frac{1}{24c^2} - \frac{1}{2} \left( \frac{h}{cn}\right)^2 + O_c \left( \frac{1}{n} \right) \right) \\
+    &= \frac{1}{n!} \exp \left( \frac{1}{c \sqrt{n}} \left( -h + \frac{1}{2} + O_c \left( \frac{|h|}{n} \right) \right) - \frac{1}{24c^2} - \frac{1}{2} \left( \frac{h}{cn}\right)^2 + O_c \left( \frac{1}{n} \right) \right)
+\end{align*}
+
+This corresponds to Proposition 1 in \textcite{bayer1992trailing}.
+
+Our goal is to compare $R^{(k)}$ with the uniform distribution. Since $\sum_\pi \left( R^{(k)}(\pi) - U(\pi)  \right) = 1-1=0$, the positive and negative parts of this sum are equal, so 
+\[
+|| R^{(k)} - U|| = \frac 1 2 \sum_{\pi \in S_n} \left| R^{(k)}(\pi) - \frac{1}{n!} \right| = \sum_{\pi: R^{(k)}(\pi) \geq \frac{1}{n!}} \left( R^{(k)}(\pi) - \frac{1}{n!} \right)
+\]
+
+Hence we only need the permutations whose probability is at least $\frac{1}{n!}$. 
+% Our goal is to compare this with the uniform distribution, so we are only concerned with probabilities that are greater than or equal to $\frac{1}{n!}$. 
+% So, we solve for the value of $h'$ where $R^{(k)}(\frac{n}{2} +h) \geq \frac{1}{n!}$. 
+For fixed $k$, the probabilities $R^{(k)}(r)$ are monotone decreasing\footnote{Proof of Proposition 1 in \parencite{bayer1992trailing}}. 
+Going from $r$ to $r+1$ rising sequences multiplies $\binom{2^k + n - r}{n}$ by $\frac{2^k - r}{2^k + n - r}$. So, $R^{(k)}(\frac{n}{2} +h) \geq \frac{1}{n!}$ for all $h$ up to a threshold $h'$. 
+That is, $R^{(k)}(\frac{n}{2} +h) \geq \frac{1}{n!} \Leftrightarrow h \leq h'$ \parencite{guo2013card}. 
+
+
+Since $R^{(k)}(\frac{n}{2} +h) = \frac{1}{n!}\exp \left( \cdots \right)$, we have $R^{(k)}(\frac{n}{2} +h) \geq \frac{1}{n!}$ when the exponent is non-negative:
+
+\begin{align*}
+    \frac{1}{c \sqrt{n}} \left( -h + \frac{1}{2} + O_c \left( \frac{|h|}{n} \right) \right) - \frac{1}{24c^2} - \frac{1}{2} \left( \frac{h}{cn}\right)^2 + O_c \left( \frac{1}{n} \right) &\geq 0
+\end{align*}
+
+The threshold $h'$ is where this expression changes sign, so we find it by setting the expression equal to zero:
+
+\[
+\frac{1}{c \sqrt{n}} \left( -h + \frac{1}{2} + O_c \left( \frac{|h|}{n} \right) \right) - \frac{1}{24c^2} - \frac{1}{2} \left( \frac{h}{cn}\right)^2 + O_c \left( \frac{1}{n} \right) =0
+\]
+
+% $R^{(k)}(\frac{n}{2} +h) \geq \frac{1}{n!}$ when the exponent is non-negative: 
+
+% \begin{align*}
+%     \exp \left( \frac{1}{c \sqrt{n}} \left( -h + \frac{1}{2} + O_c \left( \frac{|h|}{n} \right) \right) - \frac{1}{24c^2} - \frac{1}{2} \left( \frac{h}{cn}\right)^2 + O_c \left( \frac{1}{n} \right) \right) &\geq 1 \\
+%     \Rightarrow \frac{1}{c \sqrt{n}} \left( -h + \frac{1}{2} + O_c \left( \frac{|h|}{n} \right) \right) - \frac{1}{24c^2} - \frac{1}{2} \left( \frac{h}{cn}\right)^2 + O_c \left( \frac{1}{n} \right) &=0
+% \end{align*}
+
+Solving this expression for $h$ yields
+
+\begin{align*}
+    h = \frac{1}{2} - \frac{\sqrt{n}}{24c} - \frac{h^2}{2cn^{\frac{3}{2}}} + O_c\left( \frac{|h|}{n} \right) + O_c \left( \frac{1}{\sqrt n}\right)
+\end{align*}
+
+The two largest terms in this expression are $h$ on the left-hand-side and $\frac{-\sqrt{n}}{24c}$ on the right-hand-side. Every other term is much smaller when $|h|$ is close to $\sqrt{n}$. Therefore, to leading order, we have $h \approx \frac{-\sqrt{n}}{24c} \Rightarrow |h| = O_c \left( \sqrt{n} \right)$.
+
+Using this approximation, we can bound the following two terms: 
+
+$$
+\frac{h^2}{2cn^{\frac{3}{2}}} = O_c \left( \frac{n}{n^{\frac{3}{2}}}\right) = O_c \left( \frac{1}{\sqrt{n}} \right)
+$$
+
+$$
+O_c\left( \frac{|h|}{n} \right) = O_c \left( \frac {\sqrt{n}}{n} \right) =O_c \left( \frac{1}{\sqrt{n}}\right)
+$$
+
+Substituting these into the expression for $h$ gives us:\footnote{This expression is also slightly different to \textcite{guo2013card} and \textcite{bayer1992trailing}, who report $h = \frac{1}{12c^3} - \frac{\sqrt{n}}{24c} + O_c \left( \frac{1}{\sqrt{n}}\right)$. Fortunately, again, this does not seem to alter the outcome.}
+
+\begin{align*}
+    h &= \frac{1}{2} - \frac{\sqrt{n}}{24c} + O_c \left( \frac{1}{\sqrt{n}}\right) + O_c \left( \frac{1}{\sqrt{n}}\right) + O_c \left( \frac{1}{\sqrt{n}}\right) \\
+    &= \frac{1}{2} - \frac{\sqrt{n}}{24c} + O_c \left( \frac{1}{\sqrt{n}}\right)
+\end{align*}
+
+We know that $\frac{n}{2} + h$ must be a whole number, so $h'$ is the largest $h$ at or below this value. \textcite{bayer1992trailing} and \textcite{guo2013card} introduce $-1 \leq B \leq 1$ to account for the rounding, which gives us:
+
+$$
+h' = \frac{1}{2} - \frac{\sqrt{n}}{24c} + B + O_c \left( \frac{1}{\sqrt{n}}\right)
+$$
+
+This expression corresponds to Proposition 2 in \textcite{bayer1992trailing}. 
+
+Combining this with the fact that $R^{(k)}(\frac n 2 + h) \geq \frac{1}{n!} \Leftrightarrow h \leq h'$, we can now rewrite the total variation distance as follows: 
+
+$$||R^{(k)} - U|| = \sum_{h = \frac{-n}{2}}^{h'} A_{n,h} \left( R^{(k)}\left(\frac{n}{2} + h \right) - \frac{1}{n!}\right)$$
+
+where $A_{n,h}$ denotes the number of permutations with $\frac{n}{2} + h$ rising sequences. 
+
+Both \textcite{bayer1992trailing} and \textcite{guo2013card} split this sum into two zones: 
+
+\begin{align*}
+    I_1 &= \left\{ \frac{-10n^{\frac{3}{4}}}{\sqrt{c}} \leq h \leq h' \right\} \\
+I_2 &= \left\{ \frac{-n}{2} \leq h < \frac{-10n^{\frac{3}{4}}}{\sqrt{c}} \right\}
+\end{align*}
+
+Here, zone $I_1$ captures the region near the crossover point $h'$, where the approximation of $R^{(k)}$ is accurate, while $I_2$ lies in the far tail, which contains very few permutations. 
+Hence, its contribution is negligible. 
+
+Partitioning the sum using these two zones yields
+
+$$
+ ||R^{(k)} - U|| = \sum_{I_1}A_{n,h} \left( R^{(k)}\left(\frac{n}{2} + h \right) \right) + \sum_{I_2}A_{n,h} \left( R^{(k)}\left(\frac{n}{2} + h \right) \right) - \frac{1}{n!} \sum_{\frac{-n}{2} < h \leq h'} A_{n,h}
+$$
+
+\textbf{Term 1 (\(I_1\)):}
+
+Let $x_n = h/\sqrt{\frac{n}{12}}$. Then, equation 4.4 in \textcite{bayer1992trailing} states that 
+
+$$\frac{A_{n,h}}{n!} = \frac{\exp(-\frac{1}{2}x_n^2)}{\sqrt{\frac{2n\pi}{12}}}\left(1+o\left(\frac{1}{\sqrt{n}}\right)\right)$$
+
+
+We can rewrite $A_{n,h}R^{(k)}(\frac{n}{2}+h) = \frac{A_{n,h}}{n!}e^{f(h)}$.
+
+
+where 
+
+\begin{align*}
+    f(h) &= \frac{1}{c\sqrt{n}} \left( -h + \frac{1}{2} + O_c \left( \frac{|h|}{n} \right) \right) - \frac{1}{24c^2} - \frac{1}{2} \left( \frac{h}{cn} \right)^2 + O_c \left( \frac{1}{n} \right)\\
+    &= \frac{-h}{c\sqrt{n}} + \frac{1}{2c\sqrt{n}} + \frac{1}{c\sqrt{n}} O_c \left( \frac{|h|}{n}\right) - \frac{1}{24c^2} - \frac{1}{2}\left( \frac{h}{cn} \right)^2 + O_c \left( \frac{1}{n} \right) \\
+    &= \frac{-h}{c\sqrt{n}} - \frac{1}{24c^2} + \frac{1}{2c\sqrt{n}} + \frac{1}{c\sqrt{n}}O_c\left(\frac{|h|}{n}\right) - \frac{1}{2}\left(\frac{h}{cn}\right)^2 + O_c\left(\frac{1}{n}\right)
+\end{align*}
+
+\(I_1\) runs from \(\frac{-10n^{\frac{3}{4}}}{\sqrt{c}}\) to \(h' \approx \frac{-\sqrt{n}}{24c}\). While both ends are negative, \(\frac{-10n^{\frac{3}{4}}}{\sqrt{c}}\) is further away from zero compared to \(\frac{-\sqrt{n}}{24c}\). So, we can say \(|h| \leq \frac{10n^{\frac{3}{4}}}{\sqrt{c}}\).
+
+We can bound the terms:
+\begin{itemize}
+    \item \(\frac{1}{2c\sqrt{n}} = \frac{1}{2c} \cdot n^{-\frac{1}{2}}\), so it is \(O(n^{-\frac{1}{2}})\) (does not depend on \(h\))
+    \item \(\frac{1}{c\sqrt{n}} O_c\left(\frac{|h|}{n}\right) = \frac{1}{c} O_c\left(\frac{|h|}{n^{\frac{3}{2}}}\right)\)
+    \item \(\frac{|h|}{n^{\frac{3}{2}}} \leq \frac{10n^{\frac{3}{4}}}{\sqrt{c}\, n^{\frac{3}{2}}} = \frac{10}{\sqrt{c}\, n^{\frac{3}{4}}}\). So, this term is \(O_c(n^{-\frac{3}{4}})\)
+    \item \(\frac{1}{2}\left(\frac{h}{cn}\right)^2 = \frac{h^2}{2c^2n^2}\)
+    \[
+    h^2 \leq \frac{100n^{\frac{3}{2}}}{c} \Rightarrow \frac{h^2}{2c^2n^2} \leq \frac{100n^{\frac{3}{2}}}{2c^3n^2} = \frac{50}{c^3} \cdot n^{-\frac{1}{2}}
+    \]
+    So, this term is \(O_c(n^{-\frac{1}{2}})\).
+\end{itemize}
+
+Therefore,
+\[
+f(h) = \frac{-h}{c\sqrt{n}} - \frac{1}{24c^2} + O_c(n^{-\frac{1}{2}}) \quad \text{since } n^{-\frac{3}{4}} \leq n^{-\frac{1}{2}} \text{ and } n^{-1} \leq n^{-\frac{1}{2}}
+\]
+We can write \(n^{-\frac{1}{4}}\) since \(n^{-\frac{1}{2}} \leq n^{-\frac{1}{4}}\) (weaker version)\footnote{We do this to match \textcite{guo2013card}.}.
+\begin{align*}
+\Rightarrow \frac{A_{n,h}}{n!}e^{f(h)} &= \frac{e^{-\frac{1}{2}x_n^2}}{\sqrt{\frac{2n\pi}{12}}}\left(1 + o\left(\frac{1}{\sqrt{n}}\right)\right) \times \exp\left(\frac{-h}{c\sqrt{n}} - \frac{1}{24c^2} + O_c(n^{-\frac{1}{4}})\right)\\
+&= \frac{1}{\sqrt{\frac{2n\pi}{12}}}\exp\left(-\frac{1}{2}x_n^2 - \frac{h}{c\sqrt{n}} - \frac{1}{24c^2} + O_c(n^{-\frac{1}{4}})\right) \times \left(1 + o\left(\frac{1}{\sqrt{n}}\right)\right)\\
+&= \frac{1}{\sqrt{\frac{2n\pi}{12}}}\exp\left(-\frac{1}{24c^2}\right)\exp\left(-\frac{1}{2}x_n^2 - \frac{h}{c\sqrt{n}} + O_c(n^{-\frac{1}{4}})\right) \times \left(1 + o\left(\frac{1}{\sqrt{n}}\right)\right)\\
+&= \frac{1}{\sqrt{\frac{2n\pi}{12}}}\exp\left(-\frac{1}{24c^2}\right)\exp\left(-\frac{1}{2}\left(\frac{h}{\sqrt{\frac{n}{12}}}\right)^2 - \frac{h}{c\sqrt{n}} + O_c(n^{-\frac{1}{4}})\right) \times \left(1 + o\left(\frac{1}{\sqrt{n}}\right)\right)
+\end{align*}
+\(\exp\left(-\frac{1}{24c^2}\right)\) does not depend on \(h\). Substituting \(x_n^2 = \left(\frac{h}{\sqrt{\frac{n}{12}}}\right)^2\).
+\begin{align*}
+&\sum_{I_1} A_{n,h}\left(R^{(k)}\left(\frac{n}{2}+h\right)\right)\\
+&= \frac{1}{\sqrt{\frac{2n\pi}{12}}}e^{-\frac{1}{24c^2}}\sum_{I_1}\exp\left(-\frac{1}{2}\left(\frac{h}{\sqrt{\frac{n}{12}}}\right)^2 - \frac{h}{c\sqrt{n}} + O_c(n^{-\frac{1}{4}})\right) \times \left(1 + o\left(\frac{1}{\sqrt{n}}\right)\right)\\
+&= \frac{1}{\sqrt{\frac{2n\pi}{12}}}e^{-\frac{1}{24c^2}}\sum_{I_1}\underbrace{\exp\left(O_c(n^{-\frac{1}{4}})\right)}_{\substack{1 + O_c(n^{-\frac{1}{4}})\\ \text{using Taylor series}}}\exp\left(-\frac{1}{2}\left(\frac{h}{\sqrt{\frac{n}{12}}}\right)^2 - \frac{h}{c\sqrt{n}}\right)  \times \left(1 + o\left(\frac{1}{\sqrt{n}}\right)\right)\\
+&= \frac{1}{\sqrt{\frac{2n\pi}{12}}}e^{-\frac{1}{24c^2}}\sum_{I_1}\left(1 + O_c(n^{-\frac{1}{4}})\right)\exp\left(-\frac{1}{2}\left(\frac{h}{\sqrt{\frac{n}{12}}}\right)^2 - \frac{h}{c\sqrt{n}}\right) \times \left(1 + o\left(\frac{1}{\sqrt{n}}\right)\right)
+\end{align*}
+
+Let \(y = \frac{h}{\sqrt{\frac{n}{12}}}\). As \(h\) increases by 1, \(y\) increases by \(\Delta y = \frac{1}{\sqrt{\frac{n}{12}}} \Rightarrow \frac{1}{\sqrt{\frac{2n\pi}{12}}} = \frac{\Delta y}{\sqrt{2\pi}}\).
+\[
+\frac{h}{c\sqrt{n}} = \frac{y\sqrt{\frac{n}{12}}}{c\sqrt{n}} = \frac{y}{c\sqrt{12}} = \frac{y}{2c\sqrt{3}}
+\]
+and since $\frac{1}{\sqrt n} \leq \frac{1}{n^{\frac 1 4}}$
+\[
+\left(1 + O_c(n^{-\frac{1}{4}})\right)\left(1 + o\left(\frac{1}{\sqrt{n}}\right)\right) = 1 + O_c(n^{-\frac{1}{4}})
+\]
+Write in terms of \(y\):
+\begin{align*}
+&\sum_{I_1} A_{n,h}\left(R^{(k)}\left(\frac{n}{2}+h\right)\right)\\
+&= \frac{1}{\sqrt{\frac{2n\pi}{12}}}e^{-\frac{1}{24c^2}}\sum_{I_1}\exp\left(-\frac{1}{2}\left(\frac{h}{\sqrt{\frac{n}{12}}}\right)^2 - \frac{h}{c\sqrt{n}}\right)\left(1 + O_c(n^{-\frac{1}{4}})\right)\\
+&= \frac{e^{-\frac{1}{24c^2}}}{\sqrt{2\pi}}\underbrace{\sum_{y}\exp\left(-\frac{y^2}{2} - \frac{y}{2c\sqrt{3}}\right)\Delta y}_{\substack{\text{Looks like a Riemann sum.}\\ \Delta y \to 0 \text{ as } n \to \infty}}\left(1 + O_c(n^{-\frac{1}{4}})\right)
+\end{align*}
+
+Upper limit: \(h' \approx \frac{-\sqrt{n}}{24c} \Rightarrow h = \frac{-\sqrt{n}}{24c} + O_c(1)\)
+\begin{align*}
+\Rightarrow y' &= \frac{h'}{\sqrt{\frac{n}{12}}}\\
+&= \left(\frac{-\sqrt{n}}{24c} + O_c(1)\right) \cdot \frac{\sqrt{12}}{\sqrt{n}}\\ 
+&= \frac{-\sqrt{12}}{24c} + O_c\left(\frac{1}{\sqrt{n}}\right)\\
+&= -\frac{1}{2\sqrt{12}c} + O_c\left(\frac{1}{\sqrt{n}}\right)
+\end{align*}
+
+Lower limit:
+\[
+\frac{\frac{-10n^{\frac{3}{4}}}{\sqrt{c}}}{\sqrt{\frac{n}{12}}} = \frac{-10\sqrt{12}\,n^{\frac{1}{4}}}{\sqrt{c}} \to -\infty \quad \text{as } n \rightarrow \infty
+\]
+
+Therefore,
+\begin{align*}
+&\sum_{I_1} A_{n,h}\left(R^{(k)}\left(\frac{n}{2}+h\right)\right)\\
+&= \frac{e^{-\frac{1}{24c^2}}}{\sqrt{2\pi}}\int_{-\infty}^{-\frac{1}{2\sqrt{12}c}} e^{-\frac{y^2}{2} - \frac{y}{2c\sqrt{3}}}\,dy\left(1 + O_c\left(\frac{1}{n^{\frac 1 4}}\right)\right)\\
+&= \Phi\left(\frac{1}{4c\sqrt{3}}\right)\left(1 + O\left(\frac{1}{n^{\frac{1}{4}}}\right)\right) \quad \text{completing the square and simplifying}\\
+&= \Phi\left(\frac{1}{4c\sqrt{3}}\right) + O_c\left(\frac{1}{n^{\frac{1}{4}}}\right)\\
+&= 1 - \Phi\left(\frac{-1}{4c\sqrt{3}}\right) + O_c\left(\frac{1}{n^{\frac{1}{4}}}\right) \quad \Phi(x) = 1 - \Phi(-x)
+\end{align*}
+
+\newpage
+
+\textbf{Term 2 (\(I_2\)):}
+
+\textcite{bayer1992trailing} establish that \(R^{(k)}\left(\frac{n}{2}+h\right) \leq R^{(k)}(1) \leq \frac{e^{\frac{\sqrt{n}}{2c}}}{n!}\), where $R^{(k)}(1)$ is the probability of a permutation with $r=1$ rising sequence. They then use results from  \textcite{feller1991introduction} to show:
+\[
+\sum_{I_2}\frac{A_{n,h}}{n!} \sim \frac{1}{10n^{\frac{1}{4}}\sqrt{2\pi}}\exp\left(-\frac{1}{2}\left(\frac{10\sqrt{12}\,n^{\frac{1}{4}}}{\sqrt{c}}\right)^2\right)
+\]
+where \(\sim\) means asymptotic equivalence. That is, the ratio of both sides \(\to 1\) as \(n \to \infty\).
+
+% \textcite{guo2013card} formulates this as an equality to give
+% \[
+% \sum_{I_2}\frac{A_{n,h}}{n!} = O\left(\frac{1}{n^{\frac{1}{4}}}\right).
+% \]
+
+Combining this with the bound on $R^{(k)}$, 
+
+\[
+\sum_{I_2} A_{n,h}R^{(k)}\left( \frac n 2 + h \right) \leq \exp \left( \frac{\sqrt{n}}{2c} \right) \sum_{I_2} \frac{A_{n,h}}{n!} \sim \frac{1}{10n^{\frac{1}{4}}\sqrt{2\pi}}\exp\left(\frac {\sqrt n} {2c} -\frac{1}{2}\left(\frac{10\sqrt{12}\,n^{\frac{1}{4}}}{\sqrt{c}}\right)^2\right)
+\]
+
+Since $ \frac{1}{2}\left(\frac{10\sqrt{12}\,n^{\frac{1}{4}}}{\sqrt{c}}\right)^2 = \frac{600\sqrt n}{c}$, the exponent equals $-\frac{1199\sqrt n}{2c}\rightarrow -\infty$ as $n \rightarrow \infty$, so this term decays faster than any power of $n$. In particular, 
+
+\[
+\sum_{I_2}A_{n,h}R^{(k)}\left( \frac n 2 + h \right) = O\left(\frac{1}{n^{\frac{1}{4}}}\right)
+\]
+
+To simplify the third term, \textcite{guo2013card} uses results from \textcite{tanny1973probabilistic}to get
+\begin{align*}
+\frac{1}{n!}\sum_{h=\frac{-n}{2}}^{h'} A_{n,h}  &= \Phi\left(\frac{-1}{4c\sqrt{3}}\right)\left(1 + O\left(\frac{1}{\sqrt{n}}\right)\right)\\
+&= \Phi\left(\frac{-1}{4c\sqrt{3}}\right) + O\left(\frac{1}{\sqrt{n}}\right)
+\end{align*}
+
+\textbf{Putting it together:}
+\begin{align*}
+||R^{(k)} - U|| &= \left[1 - \Phi\left(\frac{-1}{4c\sqrt{3}}\right) + O_c(n^{-\frac{1}{4}})\right] + O(n^{-\frac{1}{4}})\\
+&\qquad - \left[\Phi\left(\frac{-1}{4c\sqrt{3}}\right) + O(n^{-\frac{1}{2}})\right]\\
+&= 1 - 2\Phi\left(\frac{-1}{4c\sqrt{3}}\right) + O(n^{-\frac{1}{4}})
+\end{align*}
+
+Recall we said \(k = \log_2(n^{\frac{3}{2}}c) = \frac{3}{2}\log_2 n + \log_2 c\).
+
+Theorem~\ref{thm:bd-thm-2} has \(k = \frac{3}{2}\log_2 n + \theta\), so \(\log_2 c = \theta \Rightarrow c = 2^{\theta} \Rightarrow \frac{1}{4c\sqrt{3}} = \frac{2^{-\theta}}{4\sqrt{3}}\)
+\[
+\Rightarrow ||R^{(k)} - U|| = 1 - 2\Phi\left(\frac{-2^{-\theta}}{4\sqrt{3}}\right) + O(n^{-\frac{1}{4}}). \quad \square
+\] 
+
+
+The key message here is that the total variation distance tends to 0 when $\theta \rightarrow \infty$ and to 1 when $\theta \rightarrow -\infty$ \parencite{bayer1992trailing}. 
+This implies that we can interpret $\frac{3}{2}\log_2 n$ as the cutoff and $\theta$ as the offset from the cutoff. 
+
+% Moreover, it is not unusual to see the normal distribution appear in the asymptotics as, with $k$ shuffles, the number of rising sequences is normally distributed as it is under the uniform distribution. 
+% The variation distance is the distance between the two limiting normal distributions\footnote{Remark 3 in \textcite{bayer1992trailing}.}.
+
+
+\section[Extension: The Markov Chain Perspective]{Extension: The Markov Chain Perspective\footnote{I had hoped to go into some more depth in this section, especially regarding the theory, but was unable to do so due to time constraints. This section is inspired by Section 11 in \textcite{mann1995many}.}}\label{sec:markov}
+
+\textcite{mann1995many} explains an equivalent  perspective for card shuffles using Markov chains. A discrete-time, discrete state Markov chain is a sequence of random variables, $\{X_t\}_{t=0}^\infty$, indexed using time, denoted $t$. This sequence takes values in some set $S$, which is called the state space. Here, $X_t = i$ corresponds to the process being in state $i \in S$ at time $t$. The distribution of $X_0$ denotes the initial distribution of the process. Most importantly, being a Markov chain requires the process to follow the Markov property: 
+
+$$
+\mathbb{P}(X_{t+1} = x_{t+1} | X_{t} = x_t, X_{t-1}=x_{t-1}, \dots, X_0 = x_0) = \mathbb{P}(X_{t+1} = x_{t+1} | X_{t} = x_t)
+$$
+
+The probability of transitioning from state $i$ to state $j$ is known as the one step transition probability: $\mathbb{P}(X_t = j |X_{t-1} = i) = p_{ij}$ where $\sum_j p_{ij} = 1 \forall i \in S$. We often write the $p_{ij}$ in a transition matrix $p$. 
+
+A Markov chain is regular if some power of its transition matrix, $p^{t_0}$, has all entries strictly positive. That is, it is possible to go from any state to any other state in exactly $t_0$ steps. For a regular Markov chain, $p^t$ converges as $t \rightarrow \infty$ to a limit matrix whose rows are all identical. This common row is a probability distribution on $S$ known as a stationary (or equilibrium) distribution, and it is the limiting distribution of $X_t$ whatever the initial distribution. 
+
+% A Markov chain is regular if as $t \rightarrow \infty$, $p^t$ approaches a limit matrix, where all rows have the same value. 
+% The value in these rows provides a probability distribution on $S$ known as the stationary distribution. 
+
+Within this framework, let $S = S_n$, the set of permutations on $n$ cards, and $Q$ denote the type of shuffle. Setting $X_0$ as the identity with probability one reflects not changing the deck. The transition probabilities are denoted $p_{\pi, \tau} = \mathbb{P}(X_t = \tau | X_{t-1} = \pi) = Q(\pi^{-1} \circ \tau)$, where $\pi$ and $\tau$ are permutations. 
+
+Consider the following riffle shuffle on $n=3$ cards, whose distribution is \footnote{The setup for this can be found in Section 3 of \textcite{mann1995many}.}:
+
+\begin{center}
+\begin{tabular}{c|c|c|c|c|c|c}
+$\pi$ & $[1,2,3]$ & $[2,1,3]$ & $[2,3,1]$ & $[1,3,2]$ & $[3,1,2]$ & $[3,2,1]$ \\ \hline
+$Q(\pi)$ & $1/2$ & $1/8$ & $1/8$ & $1/8$ & $1/8$ & $0$
+\end{tabular}
+\end{center}
+
+This corresponds to the following transition matrix\footnote{See Section 11 in \textcite{mann1995many} for a discussion regarding how this matrix is formed.} $p$:
+
+
+\[
+\begin{blockarray}{ccccccc}
+ & [1,2,3] & [2,1,3] & [2,3,1] & [1,3,2] & [3,1,2] & [3,2,1] \\[1ex]
+\begin{block}{c(cccccc)}
+{[1,2,3]} & 1/2 & 1/8 & 1/8 & 1/8 & 1/8 & 0   \\
+{[2,1,3]} & 1/8 & 1/2 & 1/8 & 1/8 & 0   & 1/8 \\
+{[2,3,1]} & 1/8 & 1/8 & 1/2 & 0   & 1/8 & 1/8 \\
+{[1,3,2]} & 1/8 & 1/8 & 0   & 1/2 & 1/8 & 1/8 \\
+{[3,1,2]} & 1/8 & 0   & 1/8 & 1/8 & 1/2 & 1/8 \\
+{[3,2,1]} & 0   & 1/8 & 1/8 & 1/8 & 1/8 & 1/2 \\
+\end{block}
+\end{blockarray}
+\]
+
+
+Since $X_0$ is the identity with probability 1, the distribution after $k$ shuffles is the first row of $p^k$. 
+% Moreover, we can calculate the distribution after $k$ shuffles by reading the elements of the $k$-th power of this matrix. 
+% For instance, setting $k=20$ and calculating $p^{20}$ yields 
+For instance, the first row of $p^7$ is the distribution after seven shuffles: 
+
+\begin{center}
+\begin{tabular}{c|c|c|c|c|c|c}
+$\pi$ & $[1,2,3]$ & $[2,1,3]$ & $[2,3,1]$ & $[1,3,2]$ & $[3,1,2]$ & $[3,2,1]$ \\ \hline
+$R^{(7)}(\pi)$ & $0.1706$ & $0.1667$ & $0.1667$ & $0.1667$ & $0.1667$ & $0.1628$
+\end{tabular}
+\end{center}
+
+This is already close to uniform, but the identity is still the most likely permutation and the reversal is the least likely. This agrees with Corollary~\ref{coro:bd-thm-1} as $R^{(7)}([1, 2, 3]) = \binom{2^7 + 2}{3}/2^{21} \approx 0.1706$. By $k=20$ shuffles, every entry of $p^{20}$ agrees with $0.1667$ to four decimal places. 
+
+% Table: distribution after 20 shuffles, starting from [123]
+
+
+% Matrix p^20 (requires \usepackage{amsmath} and \usepackage{blkarray})
+% \[
+% \begin{blockarray}{ccccccc}
+%  & [123] & [213] & [231] & [132] & [312] & [321] \\[1ex]
+% \begin{block}{c(cccccc)}
+% {[123]} & .1667 & .1667 & .1667 & .1667 & .1667 & .1667 \\
+% {[213]} & .1667 & .1667 & .1667 & .1667 & .1667 & .1667 \\
+% {[231]} & .1667 & .1667 & .1667 & .1667 & .1667 & .1667 \\
+% {[132]} & .1667 & .1667 & .1667 & .1667 & .1667 & .1667 \\
+% {[312]} & .1667 & .1667 & .1667 & .1667 & .1667 & .1667 \\
+% {[321]} & .1667 & .1667 & .1667 & .1667 & .1667 & .1667 \\
+% \end{block}
+% \end{blockarray}
+% \]
+
+% Hence, we see that the distribution after 20 shuffles is very close to uniform. It is worth noting that the distribution is not exactly uniform as these figures are rounded to four decimal places. 
+
+\begin{center}
+\begin{tabular}{c|c|c|c|c|c|c}
+$\pi$ & $[1,2,3]$ & $[2,1,3]$ & $[2,3,1]$ & $[1,3,2]$ & $[3,1,2]$ & $[3,2,1]$ \\ \hline
+$R^{(20)}(\pi)$ & $.1667$ & $.1667$ & $.1667$ & $.1667$ & $.1667$ & $.1667$
+\end{tabular}
+\end{center}
+
+    
+\section{Conclusion}\label{sec:conclusion}
+
+In this project, we investigated how many riffle shuffles are needed to adequately mix a deck of cards. Following \textcite{bayer1992trailing}, \textcite{mann1995many}, and \textcite{guo2013card}, we modelled riffle shuffling using the GSR framework and saw that the problem becomes tractable once we recognise that the probability of a permutation only depends on the number of rising sequences. The resulting total variation distances display a cutoff phenomenon, which is formalised in Theorem~\ref{thm:bd-thm-2}.
+
+These results rely on the GSR model and on the use of total variation distance as the measure of randomness. Hence, natural extensions involve looking at other models of shuffling and measures of randomness. Some of these are discussed in \textcite{bayer1992trailing} and \textcite{mann1995many}. Moreover, another natural extension would be to build out the Markov chain perspective in Section~\ref{sec:markov} further. 
+
+\newpage
+
+
+\printbibliography
+
+\end{document}

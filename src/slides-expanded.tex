@@ -1,0 +1,1100 @@
+\documentclass[aspectratio=169]{beamer}
+
+% ------------------------------------------------------------------
+%  Packages and appearance
+% ------------------------------------------------------------------
+\usepackage{tikz}
+\usetikzlibrary{shadows, arrows.meta}
+\usepackage{pgfplots}
+\usepgfplotslibrary{fillbetween}
+\pgfplotsset{compat=1.18}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamercolor{frametitle}{fg=black!85}
+\setbeamerfont{frametitle}{series=\bfseries}
+\setbeamercolor{structure}{fg=blue!55!black}
+
+% Card highlight colours: a bright fill plus a deeper edge of the same hue
+\definecolor{blu}{HTML}{7DD3FC}  \definecolor{bluedge}{HTML}{0284C7}   % sky blue
+\definecolor{yel}{HTML}{FDE047}  \definecolor{yeledge}{HTML}{CA8A04}   % sunflower
+\definecolor{ora}{HTML}{FDBA74}  \definecolor{oraedge}{HTML}{EA580C}   % tangerine
+\definecolor{grn}{HTML}{86EFAC}  \definecolor{grnedge}{HTML}{16A34A}   % mint green
+\definecolor{wht}{HTML}{FFFFFF}  \definecolor{whtedge}{HTML}{94A3B8}   % uncoloured card
+\definecolor{suitred}{HTML}{C8102E}                                    % diamonds red
+
+\tikzset{
+  forcedcut/.style={draw=suitred, dashed, line width=1.4pt},
+  freecut/.style={draw=black!65, dashed, line width=1.4pt},
+}
+
+% ------------------------------------------------------------------
+%  Playing cards (all diamonds)
+%    \drawcard{(x,y)}{colour}{rank}     one card, inside a tikzpicture
+%    \cardrow[y]{colour/rank, ...}      a row of cards, inside a tikzpicture
+%    \cards{colour/rank, ...}           a row of cards, anywhere in text
+%    \cut[style]{k}{y}                  dashed cut after the k-th card of a row
+%  colours: blu, yel, ora, grn, wht
+% ------------------------------------------------------------------
+\newcommand{\drawcard}[3]{%
+  \begin{scope}[shift={#1}]
+    \node[draw=#2edge, line width=1.1pt, fill=#2, rounded corners=3pt,
+          minimum width=0.72cm, minimum height=1.0cm, inner sep=0pt,
+          text=suitred, font=\large\bfseries,
+          drop shadow={opacity=0.25, shadow xshift=0.6pt, shadow yshift=-0.8pt}]
+          at (0,0) {#3};
+    \fill[suitred] (-0.24,0.425) -- (-0.195,0.36) -- (-0.24,0.295) -- (-0.285,0.36) -- cycle;
+    \fill[suitred] (0.24,-0.425) -- (0.285,-0.36) -- (0.24,-0.295) -- (0.195,-0.36) -- cycle;
+  \end{scope}}
+
+\newcommand{\cardsep}{0.82}   % distance between neighbouring cards (cm)
+
+\newcommand{\cardrow}[2][0]{%
+  \foreach \col/\rank [count=\i from 0] in {#2}{\drawcard{(\i*\cardsep,#1)}{\col}{\rank}}}
+
+\newcommand{\cards}[1]{%
+  \begin{tikzpicture}[baseline={([yshift=-0.7ex]current bounding box.center)}]
+    \cardrow{#1}
+  \end{tikzpicture}}
+
+\newcommand{\cut}[3][freecut]{%
+  \draw[#1] ({(#2-0.5)*\cardsep},{#3-0.68}) -- ({(#2-0.5)*\cardsep},{#3+0.68});}
+
+% "Before" deck with cuts, an arrow, then the "after" deck
+%   \cutshuffle{before cards}{cuts}{after cards}
+\newcommand{\cutshuffle}[3]{%
+  \begin{tikzpicture}
+    \renewcommand{\cardsep}{1.02}
+    \cardrow[1.9]{#1}
+    #2
+    \draw[-{Stealth[length=2.5mm]}, thick, black!60]
+      (2*\cardsep,1.2) -- (2*\cardsep,0.7);
+    \cardrow[0]{#3}
+  \end{tikzpicture}}
+
+\newcommand{\chip}[1]{%
+  \tikz[baseline=-0.6ex]\node[fill=#1, draw=#1edge, line width=0.8pt,
+    rounded corners=1.5pt, minimum width=0.7em, minimum height=1em, inner sep=0pt]{};}
+
+% ------------------------------------------------------------------
+\title{How Many Shuffles Make a Deck Random?}
+\author{Antariksh Nag} 
+\date{October 2026}
+
+\usepackage[backend=biber, style=apa]{biblatex}
+\addbibresource{refs.bib}
+\setbeamertemplate{bibliography item}{}          % removes beamer's little book icons
+\setbeamerfont{bibliography item}{size=\footnotesize}
+\setbeamerfont{bibliography entry author}{size=\footnotesize}
+\setbeamerfont{bibliography entry title}{size=\footnotesize}
+\setbeamerfont{bibliography entry location}{size=\footnotesize}
+\setbeamerfont{bibliography entry note}{size=\footnotesize}
+
+\begin{document}
+\nocite{*}
+
+% ------------------------------------------------------------------
+\begin{frame}
+  \titlepage
+\end{frame}
+
+
+% ------------------------------------------------------------------
+\begin{frame}{The Big Picture}
+  \begin{block}{Main question}
+    How many times would I have to shuffle a deck of cards to ensure that the outcome is completely random?
+  \end{block}
+  \vspace{0.4em}
+  \begin{itemize}
+    \item A 52-card deck can be arranged in
+          $52! \approx 8 \times 10^{67}$ different ways (more than the number of atoms on the Earth!).
+    % \item How big is that? Suppose all 8 billion people on Earth had each
+    %       shuffled a deck once per second since the Big Bang
+    %       (about $4.4 \times 10^{17}$ seconds ago). That is only about
+    %       $3.5 \times 10^{27}$ shuffles: less than $10^{-40}$ of all
+    %       possible orderings.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{The Big Picture}
+  \begin{block}{Main question}
+    How many times would I have to shuffle a deck of cards to ensure that the outcome is completely random?
+  \end{block}
+  \vspace{0.4em}
+  \begin{itemize}
+    \item A 52-card deck can be arranged in
+          $52! \approx 8 \times 10^{67}$ different ways (more than the number of atoms on the Earth!).
+    % \item How big is that? Suppose all 8 billion people on Earth had each
+    %       shuffled a deck once per second since the Big Bang
+    %       (about $4.4 \times 10^{17}$ seconds ago). That is only about
+    %       $3.5 \times 10^{27}$ shuffles: less than $10^{-40}$ of all
+    %       possible orderings.
+    \item Turns out, it only takes around 7--9 shuffles (much smaller).
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{The Big Picture}
+  \begin{block}{Main question}
+    How many times would I have to shuffle a deck of cards to ensure that the outcome is completely random?
+  \end{block}
+  \vspace{0.4em}
+  \begin{itemize}
+    \item A 52-card deck can be arranged in
+          $52! \approx 8 \times 10^{67}$ different ways (more than the number of atoms on the Earth!).
+    % \item How big is that? Suppose all 8 billion people on Earth had each
+    %       shuffled a deck once per second since the Big Bang
+    %       (about $4.4 \times 10^{17}$ seconds ago). That is only about
+    %       $3.5 \times 10^{27}$ shuffles: less than $10^{-40}$ of all
+    %       possible orderings.
+    \item Turns out, it only takes around 7--9 shuffles (much smaller).
+    \item \textbf{Random:} all outcomes are equally likely.
+  \end{itemize}
+\end{frame}
+
+
+% ------------------------------------------------------------------
+
+
+\begin{frame}{What Do Shuffles Do?}
+  Start with ten cards in order: Ace, 2, 3, \dots, 10, all diamonds.
+  \begin{center}
+    \cards{wht/A, wht/2, wht/3, wht/4, wht/5, wht/6, wht/7, wht/8, wht/9, wht/10}
+  \end{center}
+  \vspace{0.6em}
+  \begin{itemize}
+    \item A \textbf{2-shuffle} (riffle shuffle): cut the deck into 2 piles,
+          then interleave the piles.
+    \item Within each pile, the cards keep their relative order.
+  \end{itemize}
+\end{frame}
+
+
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, blu/3, blu/4, blu/5, blu/6}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{yel/7, yel/8, yel/9, yel/10}
+    \end{column}
+  \end{columns}
+  \vspace{0.8em}
+
+
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, blu/3, blu/4, blu/5, blu/6}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{yel/7, yel/8, yel/9, yel/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{blu/A, blu/2, yel/7, blu/3, yel/8, blu/4, blu/5, yel/9, blu/6, yel/10}
+  \vspace{0.8em}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, blu/3, blu/4, blu/5, blu/6}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{yel/7, yel/8, yel/9, yel/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{blu/A, blu/2, yel/7, blu/3, yel/8, blu/4, blu/5, yel/9, blu/6, yel/10}
+
+  \vspace{0.8em}
+  \begin{tabular}{@{}l l@{}}
+    Rising sequence 1: & \cards{blu/A, blu/2, blu/3, blu/4, blu/5, blu/6} \\[1.6em]
+  \end{tabular}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, blu/3, blu/4, blu/5, blu/6}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{yel/7, yel/8, yel/9, yel/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{blu/A, blu/2, yel/7, blu/3, yel/8, blu/4, blu/5, yel/9, blu/6, yel/10}
+
+  \vspace{0.8em}
+  \begin{tabular}{@{}l l@{}}
+    Rising sequence 1: & \cards{blu/A, blu/2, blu/3, blu/4, blu/5, blu/6} \\[1.6em]
+    Rising sequence 2: & \cards{yel/7, yel/8, yel/9, yel/10}
+  \end{tabular}
+   \vspace{0.3em}
+
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, blu/3, blu/4, blu/5, blu/6}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{yel/7, yel/8, yel/9, yel/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{blu/A, blu/2, yel/7, blu/3, yel/8, blu/4, blu/5, yel/9, blu/6, yel/10}
+
+  \vspace{0.8em}
+  \begin{tabular}{@{}l l@{}}
+    Rising sequence 1: & \cards{blu/A, blu/2, blu/3, blu/4, blu/5, blu/6} \\[1.6em]
+    Rising sequence 2: & \cards{yel/7, yel/8, yel/9, yel/10}
+  \end{tabular}
+
+  \vspace{0.3em}
+  {\footnotesize \textbf{Rising sequence:} a maximal run of consecutive
+  values that appear in increasing order, reading left to right.}
+\end{frame}
+
+
+
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  Shuffle again:\\[0.5em]
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, yel/7, blu/3, yel/8}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{ora/4, ora/5, grn/9, ora/6, grn/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, grn/9, yel/7, ora/6, blu/3, yel/8, grn/10}
+
+  \vspace{0.8em}
+
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  Shuffle again:\\[0.5em]
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, yel/7, blu/3, yel/8}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{ora/4, ora/5, grn/9, ora/6, grn/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, grn/9, yel/7, ora/6, blu/3, yel/8, grn/10}
+
+  \vspace{0.8em}
+  4 rising sequences:\\[0.4em]
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  Shuffle again:\\[0.5em]
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, yel/7, blu/3, yel/8}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{ora/4, ora/5, grn/9, ora/6, grn/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, grn/9, yel/7, ora/6, blu/3, yel/8, grn/10}
+
+  \vspace{0.8em}
+  4 rising sequences:\\[0.4em]
+  \begin{tabular}{@{}l@{\hspace{2.5em}}l@{}}
+    \cards{ora/4, ora/5, ora/6} \\
+  \end{tabular}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  Shuffle again:\\[0.5em]
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, yel/7, blu/3, yel/8}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{ora/4, ora/5, grn/9, ora/6, grn/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, grn/9, yel/7, ora/6, blu/3, yel/8, grn/10}
+
+  \vspace{0.8em}
+  4 rising sequences:\\[0.4em]
+  \begin{tabular}{@{}l@{\hspace{2.5em}}l@{}}
+    \cards{ora/4, ora/5, ora/6} & \cards{blu/A, blu/2, blu/3}\\
+  \end{tabular}
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  Shuffle again:\\[0.5em]
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, yel/7, blu/3, yel/8}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{ora/4, ora/5, grn/9, ora/6, grn/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, grn/9, yel/7, ora/6, blu/3, yel/8, grn/10}
+
+  \vspace{0.8em}
+  4 rising sequences:\\[0.4em]
+  \begin{tabular}{@{}l@{\hspace{2.5em}}l@{}}
+    \cards{ora/4, ora/5, ora/6} & \cards{blu/A, blu/2, blu/3} \\[1.4em]
+    \cards{grn/9, grn/10}    
+  \end{tabular}
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{What Do Shuffles Do?}
+  Shuffle again:\\[0.5em]
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      Pile 1:\\[0.3em]
+      \cards{blu/A, blu/2, yel/7, blu/3, yel/8}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      Pile 2:\\[0.3em]
+      \cards{ora/4, ora/5, grn/9, ora/6, grn/10}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, grn/9, yel/7, ora/6, blu/3, yel/8, grn/10}
+
+  \vspace{0.8em}
+  4 rising sequences:\\[0.4em]
+  \begin{tabular}{@{}l@{\hspace{2.5em}}l@{}}
+    \cards{ora/4, ora/5, ora/6} & \cards{blu/A, blu/2, blu/3} \\[1.4em]
+    \cards{grn/9, grn/10}       & \cards{yel/7, yel/8}
+  \end{tabular}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{4-Shuffle}
+  A \textbf{4-shuffle}: cut the deck into 4 piles, then interleave them.\\[0.6em]
+  \begin{columns}[T]
+    \begin{column}{0.22\textwidth}
+      Pile 1:\\[0.3em] \cards{ora/4, ora/5, ora/6}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 2:\\[0.3em] \cards{grn/9, grn/10}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 3:\\[0.3em] \cards{blu/A, blu/2, blu/3}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 4:\\[0.3em] \cards{yel/7, yel/8}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, yel/7, ora/6, blu/3, yel/8, grn/9, grn/10}
+
+  \vspace{0.6em}
+
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{4-Shuffle}
+  A \textbf{4-shuffle}: cut the deck into 4 piles, then interleave them.\\[0.6em]
+  \begin{columns}[T]
+    \begin{column}{0.22\textwidth}
+      Pile 1:\\[0.3em] \cards{ora/4, ora/5, ora/6}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 2:\\[0.3em] \cards{grn/9, grn/10}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 3:\\[0.3em] \cards{blu/A, blu/2, blu/3}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 4:\\[0.3em] \cards{yel/7, yel/8}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, yel/7, ora/6, blu/3, yel/8, grn/9, grn/10}
+
+  \vspace{0.6em}
+  \begin{itemize}
+    \item 7, 8, 9, 10 is one rising sequence, but the cards come from different piles.
+
+  \end{itemize}
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{4-Shuffle}
+  A \textbf{4-shuffle}: cut the deck into 4 piles, then interleave them.\\[0.6em]
+  \begin{columns}[T]
+    \begin{column}{0.22\textwidth}
+      Pile 1:\\[0.3em] \cards{ora/4, ora/5, ora/6}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 2:\\[0.3em] \cards{grn/9, grn/10}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 3:\\[0.3em] \cards{blu/A, blu/2, blu/3}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 4:\\[0.3em] \cards{yel/7, yel/8}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, yel/7, ora/6, blu/3, yel/8, grn/9, grn/10}
+
+  \vspace{0.6em}
+  \begin{itemize}
+    \item 7, 8, 9, 10 is one rising sequence, but the cards come from
+          different piles.
+    \item So, doing a 2-shuffle $n$ times leads to \emph{at most} $2^n$
+          rising sequences (it could be fewer).
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{4-Shuffle}
+  A \textbf{4-shuffle}: cut the deck into 4 piles, then interleave them.\\[0.6em]
+  \begin{columns}[T]
+    \begin{column}{0.22\textwidth}
+      Pile 1:\\[0.3em] \cards{ora/4, ora/5, ora/6}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 2:\\[0.3em] \cards{grn/9, grn/10}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 3:\\[0.3em] \cards{blu/A, blu/2, blu/3}
+    \end{column}
+    \begin{column}{0.22\textwidth}
+      Pile 4:\\[0.3em] \cards{yel/7, yel/8}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  Interleaved pile:\\[0.3em]
+  \cards{ora/4, blu/A, blu/2, ora/5, yel/7, ora/6, blu/3, yel/8, grn/9, grn/10}
+
+  \vspace{0.6em}
+  \begin{itemize}
+    \item 7, 8, 9, 10 is one rising sequence, but the cards come from
+          different piles.
+    \item So, doing a 2-shuffle $n$ times leads to \emph{at most} $2^n$
+          rising sequences (it could be fewer).
+    \item \textbf{Key idea:} two 2-shuffles $=$ one 4-shuffle.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{How Many Shuffles Do We Need?}
+  \begin{tabular}{@{}l l@{}}
+    Ace to 10: & \cards{wht/A, wht/2, wht/3, wht/4, wht/5, wht/6, wht/7, wht/8, wht/9, wht/10}
+                 \quad 1 rising sequence \\[1.8em]
+
+  \end{tabular}
+  \vspace{1em}
+
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{How Many Shuffles Do We Need?}
+  \begin{tabular}{@{}l l@{}}
+    Ace to 10: & \cards{wht/A, wht/2, wht/3, wht/4, wht/5, wht/6, wht/7, wht/8, wht/9, wht/10}
+                 \quad 1 rising sequence \\[1.8em]
+    10 to Ace: & \cards{wht/10, wht/9, wht/8, wht/7, wht/6, wht/5, wht/4, wht/3, wht/2, wht/A}
+                 \quad 10 rising sequences
+  \end{tabular}
+  \vspace{1em}
+
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{How Many Shuffles Do We Need?}
+  \begin{tabular}{@{}l l@{}}
+    Ace to 10: & \cards{wht/A, wht/2, wht/3, wht/4, wht/5, wht/6, wht/7, wht/8, wht/9, wht/10}
+                 \quad 1 rising sequence \\[1.8em]
+    10 to Ace: & \cards{wht/10, wht/9, wht/8, wht/7, wht/6, wht/5, wht/4, wht/3, wht/2, wht/A}
+                 \quad 10 rising sequences
+  \end{tabular}
+
+  \vspace{1em}
+  \begin{itemize}
+    \item We need 4 two-shuffles to even make the reversed order a
+          possibility: $2^3 = 8 < 10$, but $2^4 = 16 > 10$.
+    \item For a 52-card deck: $2^5 = 32 < 52$, but $2^6 = 64 > 52$,
+          so we need at least 6 shuffles.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{How Many Shuffles Do We Need?}
+  \begin{tabular}{@{}l l@{}}
+    Ace to 10: & \cards{wht/A, wht/2, wht/3, wht/4, wht/5, wht/6, wht/7, wht/8, wht/9, wht/10}
+                 \quad 1 rising sequence \\[1.8em]
+    10 to Ace: & \cards{wht/10, wht/9, wht/8, wht/7, wht/6, wht/5, wht/4, wht/3, wht/2, wht/A}
+                 \quad 10 rising sequences
+  \end{tabular}
+
+  \vspace{1em}
+  \begin{itemize}
+    \item We need 4 two-shuffles to even make the reversed order a
+          possibility: $2^3 = 8 < 10$, but $2^4 = 16 > 10$.
+    \item For a 52-card deck: $2^5 = 32 < 52$, but $2^6 = 64 > 52$,
+          so we need at least 6 shuffles.
+    \item Even then, not all orderings are equally likely.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Let's Formalise}
+  \begin{itemize}
+    \item \textbf{Permutation} $\pi$ of $\{1, \dots, n\}$: $\pi(i)$ says that
+          the card in position $i$ after the rearrangement was in
+          position $\pi(i)$ before.
+    \item $S_n$ is the set of all such permutations, so $|S_n| = n!$.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Let's Formalise}
+  \begin{itemize}
+    \item \textbf{Permutation} $\pi$ of $\{1, \dots, n\}$: $\pi(i)$ says that
+          the card in position $i$ after the rearrangement was in
+          position $\pi(i)$ before.
+    \item $S_n$ is the set of all such permutations, so $|S_n| = n!$.
+    \item Shuffling creates a probability distribution $Q$ on $S_n$:
+          $Q(\pi)$ is the probability that we get $\pi$.
+    \item Completely random means the uniform distribution:
+          $U(\pi) = \dfrac{1}{n!}$ for every $\pi \in S_n$.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Let's Formalise}
+  \begin{itemize}
+    \item \textbf{Permutation} $\pi$ of $\{1, \dots, n\}$: $\pi(i)$ says that
+          the card in position $i$ after the rearrangement was in
+          position $\pi(i)$ before.
+    \item $S_n$ is the set of all such permutations, so $|S_n| = n!$.
+    \item Shuffling creates a probability distribution $Q$ on $S_n$:
+          $Q(\pi)$ is the probability that we get $\pi$.
+    \item Completely random means the uniform distribution:
+          $U(\pi) = \dfrac{1}{n!}$ for every $\pi \in S_n$.
+    \item Convolution to find the distribution after $m$ shuffles:
+          \[
+            Q^{(m)} = \underbrace{Q * Q * \cdots * Q}_{m \text{ times}},
+            \qquad
+            (Q_1 * Q_2)(\pi) = \sum_{\tau \in S_n} Q_1(\tau)\, Q_2(\tau^{-1}\pi).
+          \]
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Let's Formalise}
+  \begin{itemize}
+    \item \textbf{Permutation} $\pi$ of $\{1, \dots, n\}$: $\pi(i)$ says that
+          the card in position $i$ after the rearrangement was in
+          position $\pi(i)$ before.
+    \item $S_n$ is the set of all such permutations, so $|S_n| = n!$.
+    \item Shuffling creates a probability distribution $Q$ on $S_n$:
+          $Q(\pi)$ is the probability that we get $\pi$.
+    \item Completely random means the uniform distribution:
+          $U(\pi) = \dfrac{1}{n!}$ for every $\pi \in S_n$.
+    \item Convolution to find the distribution after $m$ shuffles:
+          \[
+            Q^{(m)} = \underbrace{Q * Q * \cdots * Q}_{m \text{ times}},
+            \qquad
+            (Q_1 * Q_2)(\pi) = \sum_{\tau \in S_n} Q_1(\tau)\, Q_2(\tau^{-1}\pi).
+          \]
+    \item \alert{Or does it?}
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Gilbert--Shannon--Reeds (GSR) Model}
+  \begin{itemize}
+    \item An $n$-card deck is cut into 2 piles (left and right) according
+          to a binomial distribution.
+    \item The probability of $k$ cards in one pile is
+          \[
+            \frac{\dbinom{n}{k}}{2^n}, \qquad 0 \le k \le n.
+          \]
+  \end{itemize}
+  \vspace{0.2em}
+
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Gilbert--Shannon--Reeds (GSR) Model}
+  \begin{itemize}
+    \item An $n$-card deck is cut into 2 piles (left and right) according
+          to a binomial distribution.
+    \item The probability of $k$ cards in one pile is
+          \[
+            \frac{\dbinom{n}{k}}{2^n}, \qquad 0 \le k \le n.
+          \]
+    \item Given pile sizes $A$ and $B$, the probability of the next card
+          coming from a pile is proportional to the number of cards in
+          that pile:
+          \[
+            \text{left: } \frac{A}{A+B}, \qquad \text{right: } \frac{B}{A+B}.
+          \]
+  \end{itemize}
+  \vspace{0.2em}
+
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{Gilbert--Shannon--Reeds (GSR) Model}
+  \begin{itemize}
+    \item An $n$-card deck is cut into 2 piles (left and right) according
+          to a binomial distribution.
+    \item The probability of $k$ cards in one pile is
+          \[
+            \frac{\dbinom{n}{k}}{2^n}, \qquad 0 \le k \le n.
+          \]
+    \item Given pile sizes $A$ and $B$, the probability of the next card
+          coming from a pile is proportional to the number of cards in
+          that pile:
+          \[
+            \text{left: } \frac{A}{A+B}, \qquad \text{right: } \frac{B}{A+B}.
+          \]
+    \item All the ways we can do a cut and a shuffle are equally likely
+          (each has probability $1/2^n$).
+  \end{itemize}
+  \vspace{0.2em}
+  {\footnotesize An $a$-shuffle works the same way with $a$ piles: all
+  $a^n$ ways to cut and interleave are equally likely.}
+\end{frame}
+
+
+
+
+% ------------------------------------------------------------------
+\begin{frame}{Gilbert--Shannon--Reeds (GSR) Model}
+  \begin{itemize}
+    \item An $n$-card deck is cut into 2 piles (left and right) according
+          to a binomial distribution.
+    \item The probability of $k$ cards in one pile is
+          \[
+            \frac{\dbinom{n}{k}}{2^n}, \qquad 0 \le k \le n.
+          \]
+    \item Given pile sizes $A$ and $B$, the probability of the next card
+          coming from a pile is proportional to the number of cards in
+          that pile:
+          \[
+            \text{left: } \frac{A}{A+B}, \qquad \text{right: } \frac{B}{A+B}.
+          \]
+    \item All the ways we can do a cut and a shuffle are equally likely
+          (each has probability $1/2^n$).
+  \end{itemize}
+  \vspace{0.2em}
+  {\footnotesize An $a$-shuffle works the same way with $a$ piles: all
+  $a^n$ ways to cut and interleave are equally likely.}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Example: 2-Shuffle}
+  \begin{center}
+    \cutshuffle{blu/A, blu/2, blu/3, yel/4, yel/5}
+               {\cut[forcedcut]{3}{1.9}}
+               {blu/A, yel/4, blu/2, blu/3, yel/5}
+  \end{center}
+  \vspace{0.8em}
+  \begin{itemize}
+    \item We have to cut between the 3 and the 4 to get this outcome.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Example Continued: 3-Shuffle}
+  \begin{center}
+    \begin{tabular}{c@{\hspace{3em}}c}
+      \cards{blu/A, yel/4, blu/2, blu/3, yel/5} &
+      \cards{blu/A, grn/4, blu/2, blu/3, grn/5} \\[1.5em]
+      \cards{blu/A, yel/4, blu/2, grn/3, yel/5} &
+      \cards{blu/A, grn/4, blu/2, blu/3, yel/5} \\[1.5em]
+      \cards{blu/A, yel/4, grn/2, grn/3, yel/5} &
+      \cards{grn/A, yel/4, grn/2, grn/3, yel/5}
+    \end{tabular}
+
+    \vspace{0.6em}
+    \chip{blu}\ Pile 1 \qquad \chip{grn}\ Pile 2 \qquad \chip{yel}\ Pile 3
+  \end{center}
+  \begin{itemize}
+    \item There are 6 ways to split this set of 5 cards into 3 piles.
+    \item A missing colour means that pile is empty.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Example Continued: 3-Shuffle}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \cutshuffle{blu/A, grn/2, grn/3, yel/4, yel/5}
+                 {\cut{1}{1.9} \cut[forcedcut]{3}{1.9}}
+                 {blu/A, yel/4, grn/2, grn/3, yel/5}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \cutshuffle{blu/A, blu/2, grn/3, yel/4, yel/5}
+                 {\cut{2}{1.9} \cut[forcedcut]{3}{1.9}}
+                 {blu/A, yel/4, blu/2, grn/3, yel/5}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.6em}
+  \begin{center}
+    \tikz[baseline=-0.5ex]\draw[forcedcut] (0,0) -- (0.6,0); \ forced cut
+    \qquad
+    \tikz[baseline=-0.5ex]\draw[freecut] (0,0) -- (0.6,0); \ free cut
+  \end{center}
+  \begin{itemize}
+    \item The cut between the 3 and the 4 is fixed.
+    \item The other cut can go anywhere.
+  \end{itemize}
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{Generalisation}
+  \begin{itemize}
+    \item Consider an $a$-shuffle, an $n$-card deck, and a permutation $\pi$
+          with $r$ rising sequences.
+    \item $r - 1$ cuts are forced.
+    \item An $a$-shuffle has $a - 1$ potential cuts, so $(a-1) - (r-1) = a - r$ cuts
+          can go anywhere.
+
+  \end{itemize}
+
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Generalisation}
+  \begin{itemize}
+    \item Consider an $a$-shuffle, an $n$-card deck, and a permutation $\pi$
+          with $r$ rising sequences.
+    \item $r - 1$ cuts are forced.
+    \item An $a$-shuffle has $a - 1$ potential cuts, so $(a-1) - (r-1) = a - r$ cuts
+          can go anywhere.
+    \item Think in slots: each slot holds a card or a cut. We have
+          $n + (a - r)$ slots in total, and we must choose $n$ of these to
+          hold cards:
+          \[
+            \binom{n + a - r}{n} \text{ ways.}
+          \]
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Generalisation}
+  \begin{itemize}
+    \item Consider an $a$-shuffle, an $n$-card deck, and a permutation $\pi$
+          with $r$ rising sequences.
+    \item $r - 1$ cuts are forced.
+    \item An $a$-shuffle has $a - 1$ potential cuts, so $(a-1) - (r-1) = a - r$ cuts
+          can go anywhere.
+    \item Think in slots: each slot holds a card or a cut. We have
+          $n + (a - r)$ slots in total, and we must choose $n$ of these to
+          hold cards:
+          \[
+            \binom{n + a - r}{n} \text{ ways.}
+          \]
+    \item There are $a^n$ ways to cut and interleave an $a$-shuffle, so the
+          probability of getting $\pi$ is
+          \[
+            \frac{\dbinom{n + a - r}{n}}{a^n}.
+          \]
+  \end{itemize}
+  {\footnotesize Our example: $n = 5$, $a = 3$, $r = 2$ gives
+  $\binom{6}{5} = 6$ ways.}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{$ab$-Shuffles}
+  \begin{itemize}
+    \item The probability that an $a$-shuffle of an $n$-card deck will result
+          in permutation $\pi$ is
+          \[
+            \frac{\dbinom{n + a - r}{n}}{a^n}.
+          \]
+    \item An $a$-shuffle followed by a $b$-shuffle is equivalent to one
+          $ab$-shuffle $\Rightarrow$ $k$ 2-shuffles are the same as one $2\times2\times 2\times ... \text{(k times)}$ $2^k$-shuffle.
+          % \begin{itemize}
+          %   \item Label each card by its pile in the first shuffle and its
+          %         pile in the second. The $ab$ possible labels act as the
+          %         piles of a single $ab$-shuffle, just like the four colours
+          %         from two 2-shuffles.
+          % \end{itemize}
+  \end{itemize}
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{$ab$-Shuffles}
+  \begin{itemize}
+    \item The probability that an $a$-shuffle of an $n$-card deck will result
+          in permutation $\pi$ is
+          \[
+            \frac{\dbinom{n + a - r}{n}}{a^n}.
+          \]
+    \item An $a$-shuffle followed by a $b$-shuffle is equivalent to one
+          $ab$-shuffle $\Rightarrow$ $k$ 2-shuffles are the same as one $2\times2\times 2\times ... \text{k times}$ $2^k$-shuffle.
+          $ab$-shuffle.
+          % \begin{itemize}
+          %   \item Label each card by its pile in the first shuffle and its
+          %         pile in the second. The $ab$ possible labels act as the
+          %         piles of a single $ab$-shuffle, just like the four colours
+          %         from two 2-shuffles.
+          % \end{itemize}
+    \item \textbf{Result:} the probability that $k$ 2-shuffles of an
+          $n$-card deck will produce permutation $\pi$ is
+          \[
+            \frac{\dbinom{2^k + n - r}{n}}{2^{nk}} \qquad (a = 2^k).
+          \]
+  \end{itemize}
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{Total Variation Distance}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \begin{itemize}
+        \item Measures how different two distributions are, based on the
+              area between their probability (mass or density) functions.
+              \\ ($0$ = the same, $1$ = completely different.)
+        \item Let $R^{(k)}$ be the distribution on $S_n$ after $k$ GSR riffle shuffles.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[
+            width=6.6cm, height=4.4cm,
+            axis x line=bottom, axis y line=none,
+            xtick=\empty, xmin=-4, xmax=4, ymin=0, ymax=0.46,
+            clip=false]
+          \addplot[name path=f, domain=-4:4, samples=150, very thick, oraedge]
+            {exp(-x^2/2)/sqrt(2*pi)};
+          \addplot[name path=g, very thick, bluedge]
+            coordinates {(-4,0) (-2,0) (-2,0.25) (2,0.25) (2,0) (4,0)};
+          \addplot[blu, fill opacity=0.6] fill between[of=f and g];
+          \node[bluedge, font=\small] at (axis cs:-2.8,0.3) {$U$};
+          \node[oraedge, font=\small] at (axis cs:1.2,0.42) {$R^{(k)}$};
+        \end{axis}
+      \end{tikzpicture}\\[0.2em]
+      {\footnotesize Distance $= \tfrac12 \times$ shaded area}
+    \end{column}
+  \end{columns}
+\end{frame}
+% ------------------------------------------------------------------
+\begin{frame}{Total Variation Distance}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \begin{itemize}
+        \item Measures how different two distributions are, based on the
+              area between their probability (mass or density) functions.
+              \\ ($0$ = the same, $1$ = completely different.)
+        \item Let $R^{(k)}$ be the distribution on $S_n$ after $k$ GSR
+              riffle shuffles.
+        \item We are interested in
+              \[
+                \lVert R^{(k)} - U \rVert
+                = \frac{1}{2} \sum_{\pi \in S_n} \bigl| R^{(k)}(\pi) - U(\pi) \bigr|,
+              \]
+              where $U$ is the discrete uniform distribution on $S_n$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[
+            width=6.6cm, height=4.4cm,
+            axis x line=bottom, axis y line=none,
+            xtick=\empty, xmin=-4, xmax=4, ymin=0, ymax=0.46,
+            clip=false]
+          \addplot[name path=f, domain=-4:4, samples=150, very thick, oraedge]
+            {exp(-x^2/2)/sqrt(2*pi)};
+          \addplot[name path=g, very thick, bluedge]
+            coordinates {(-4,0) (-2,0) (-2,0.25) (2,0.25) (2,0) (4,0)};
+          \addplot[blu, fill opacity=0.6] fill between[of=f and g];
+          \node[bluedge, font=\small] at (axis cs:-2.8,0.3) {$U$};
+          \node[oraedge, font=\small] at (axis cs:1.2,0.42) {$R^{(k)}$};
+        \end{axis}
+      \end{tikzpicture}\\[0.2em]
+      {\footnotesize Distance $= \tfrac12 \times$ shaded area}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Computing the Total Variation Distance}
+  \begin{itemize}
+    \item The probability of $\pi$ only depends on its number of rising
+          sequences $r$:
+          \[
+            R^{(k)}(\pi) = R^{(k)}(r) = \frac{\dbinom{2^k + n - r}{n}}{2^{nk}}.
+          \]
+    \item Let $A_{n,r}$ be the number of permutations with $r$ rising
+          sequences. This collapses the sum over all $n!$ permutations to a
+          sum over the $n$ values of $r$:
+          \[
+            \lVert R^{(k)} - U \rVert
+            = \frac{1}{2} \sum_{r=1}^{n} A_{n,r} \left| R^{(k)}(r) - \frac{1}{n!} \right|.
+          \]
+    \item The $A_{n,r}$ are Eulerian numbers, so we can use the following
+          recursion to calculate them:
+          \[
+            A_{n,r} = r^n - \sum_{j=1}^{r-1} \binom{n + r - j}{n} A_{n,j},
+            \qquad A_{n,1} = 1.
+          \]
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{The Asymptotics}
+  \begin{itemize}
+    \item Asymptotically, let $k = \tfrac{3}{2}\log_2 n + \theta$. Then
+          \[
+            \lVert R^{(k)} - U \rVert
+            = 1 - 2\,\Phi\!\left( \frac{-2^{-\theta}}{4\sqrt{3}} \right)
+              + O\!\left( n^{-1/4} \right),
+          \]
+          where $\Phi$ is the standard normal cumulative distribution function.
+
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{The Asymptotics}
+  \begin{itemize}
+    \item Asymptotically, let $k = \tfrac{3}{2}\log_2 n + \theta$. Then
+          \[
+            \lVert R^{(k)} - U \rVert
+            = 1 - 2\,\Phi\!\left( \frac{-2^{-\theta}}{4\sqrt{3}} \right)
+              + O\!\left( n^{-1/4} \right),
+          \]
+          where $\Phi$ is the standard normal cumulative distribution function.
+
+    \item \textbf{Key idea:} it takes $\tfrac{3}{2}\log_2 n$ shuffles to
+          adequately mix $n$ cards (about 8.6 for $n = 52$). After that,
+          the total variation distance decays exponentially, roughly
+          halving with each extra shuffle.
+  \end{itemize}
+\end{frame}
+
+
+% ------------------------------------------------------------------
+\begin{frame}{Total Variation Distance After $k$ Shuffles}
+  \begin{columns}[c]
+    \begin{column}{0.62\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{img-figures/tvd_52.png}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \centering
+      \small
+      \begin{tabular}{cc}
+        \toprule
+        $k$ & $\lVert R^{(k)} - U \rVert$ \\
+        \midrule
+        1  & 1.000 \\
+        2  & 1.000 \\
+        3  & 1.000 \\
+        4  & 1.000 \\
+        5  & 0.924 \\
+        6  & 0.614 \\
+        7  & 0.334 \\
+        8  & 0.167 \\
+        9  & 0.085 \\
+        10 & 0.043 \\
+        \bottomrule
+      \end{tabular}\\[0.4em]
+      {\tiny Rounded to 3 decimal places}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+
+
+
+
+% ------------------------------------------------------------------
+\begin{frame}{References}
+  \small
+  \printbibliography[heading=none]
+
+  \vspace{1em}
+  The card examples in this presentation were inspired by
+  Dr.\ Trefor Bazett's
+  \href{https://www.youtube.com/watch?v=2vPmntpSJbs&t=661s}{\textcolor{blue!60!black}{\underline{presentation}}},
+  which sparked my curiosity for this project.
+\end{frame}
+
+% ------------------------------------------------------------------
+
+
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Huge\bfseries Thank you for listening!}
+
+\end{frame}
+
+\end{document}
